@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toolbox Designer — Wiki</title>
+<style>
+  :root { --ink:#1f2933; --muted:#5b6672; --line:#d7dde3; --accent:#d9480f; --bg:#fbfbfa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 "Segoe UI", system-ui, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  nav { position: fixed; top: 0; left: 0; bottom: 0; width: 210px; padding: 22px 18px; border-right: 1px solid var(--line);
+        background: #f3f4f2; overflow-y: auto; }
+  nav b { display: block; font-size: 16px; margin-bottom: 12px; }
+  nav a { display: block; color: var(--ink); text-decoration: none; padding: 4px 0; font-size: 14px; }
+  nav a:hover { color: var(--accent); }
+  main { margin-left: 210px; max-width: 900px; padding: 26px 40px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 44px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 22px 0 4px; }
+  p { margin: 6px 0 10px; }
+  .sub { color: var(--muted); margin-bottom: 18px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td:first-child { white-space: nowrap; font-weight: 600; }
+  code { background: #eceeea; padding: 1px 5px; border-radius: 3px; font-size: 13px; }
+  .fig { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 10px 0 14px; }
+  .fig svg { width: 100%; height: auto; display: block; }
+  .fig img { max-width: 100%; height: auto; display: block; margin: 6px auto; }
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .row3 img { width: 100%; margin: 0; }
+  .cap { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .tip { border-left: 3px solid var(--accent); padding: 6px 12px; background: #fff4ee; margin: 10px 0; font-size: 14px; }
+  /* sketch styles */
+  .part { fill: #cfd5db; stroke: #3a434c; stroke-width: 1.2; }
+  .lid { fill: #b9c6d4; stroke: #3a434c; stroke-width: 1.2; }
+  .comp { fill: #6f8fb8; stroke: #2f4a6b; stroke-width: 1.2; }
+  .tray { fill: #9db9dc; stroke: #2f4a6b; stroke-width: 1.2; }
+  .tpu { fill: #e8873a; stroke: #8a4a12; stroke-width: 1.2; }
+  .bolt { fill: #8a8f94; stroke: #333; stroke-width: 1; }
+  .void { fill: #fff; stroke: #3a434c; stroke-width: 1.2; }
+  .dim { stroke: var(--accent); stroke-width: 1.1; fill: none; marker-start: url(#ar); marker-end: url(#ar); }
+  .ext { stroke: var(--accent); stroke-width: .7; stroke-dasharray: 3 2; fill: none; }
+  .lead { stroke: #555; stroke-width: .8; fill: none; }
+  .dash { stroke: #555; stroke-width: 1; stroke-dasharray: 5 4; fill: none; }
+  .dt { fill: var(--accent); font: 600 12px "Segoe UI", Arial, sans-serif; }
+  .t { fill: #222; font: 12px "Segoe UI", Arial, sans-serif; }
+  .tb { fill: #222; font: 600 13px "Segoe UI", Arial, sans-serif; }
+  .tw { fill: #fff; font: 600 12px "Segoe UI", Arial, sans-serif; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker>
+</defs></svg>
+
+<nav>
+  <b>Toolbox Designer</b>
+  <a href="#start">Getting started</a>
+  <a href="#box">Box size</a>
+  <a href="#height">Height (automatic)</a>
+  <a href="#rim">Rim / seal</a>
+  <a href="#gasket">TPU gasket</a>
+  <a href="#hinge">Hinge / latch</a>
+  <a href="#compartments">Compartments</a>
+  <a href="#layout">Layout editor</a>
+  <a href="#labels">Labels</a>
+  <a href="#lid">Lid label</a>
+  <a href="#walls">Walls / fillets</a>
+  <a href="#print">Printing &amp; assembly</a>
+  <a href="#params">Parameters</a>
+</nav>
+
+<main>
+<h1 id="start">Toolbox Designer</h1>
+<div class="sub">The geometry figures in this wiki are true scale, drawn by <code>tools/make_figures.py</code> from the add-in's own code at the default settings. A Fusion 360 add-in for a hinged, latched toolbox with built-in compartments and one lift-out tray.
+Borrowed from Gridfinity: compartments, label tabs and scoops. Not borrowed: Gridfinity's 42&nbsp;mm grid and sizes — every
+dimension here is free, in mm.</div>
+
+<p><b>Open it:</b> Solid › Create › <b>Toolbox Designer</b>. The dialog has four tabs: <b>Box</b>, <b>Hinge / Latch</b>,
+<b>Compartments</b> and <b>Layout</b>. The <b>Fit</b> box at the bottom updates as you type and tells you the outside size,
+the base/lid split, bolt count, and anything that will not fit.</p>
+<p><b>Build preview once</b> (on every tab) builds the model so you can look at it. Nothing redraws while you edit;
+the preview disappears on your next change. <b>OK</b> builds for real and replaces the previous toolbox in the design.</p>
+
+<div class="fig"><svg viewBox="0 0 680 230">
+  <!-- exploded side view -->
+  <rect class="lid" x="150" y="20" width="300" height="46" rx="8"/>
+  <text class="tb" x="300" y="48" text-anchor="middle">Lid</text>
+  <rect class="tpu" x="160" y="80" width="280" height="6" rx="3"/>
+  <text class="t" x="460" y="87">Gasket (optional, TPU)</text>
+  <rect class="tray" x="175" y="98" width="250" height="34" rx="5"/>
+  <rect class="tray" x="292" y="80" width="16" height="20"/>
+  <text class="tb" x="300" y="121" text-anchor="middle">Tray (removable)</text>
+  <path class="part" d="M150 146 h300 v68 a8 8 0 0 1 -8 8 h-284 a8 8 0 0 1 -8 -8 z"/>
+  <rect class="comp" x="162" y="170" width="276" height="44"/>
+  <rect class="void" x="172" y="174" width="120" height="40" rx="4"/>
+  <rect class="void" x="300" y="174" width="128" height="40" rx="4"/>
+  <text class="tb" x="300" y="163" text-anchor="middle">Base with built-in compartments</text>
+  <circle class="part" cx="458" cy="150" r="7"/><text class="t" x="472" y="154">hinge (back)</text>
+  <rect class="part" x="128" y="150" width="9" height="30" rx="3"/><text class="t" x="20" y="168">latch (front)</text>
+</svg><div class="cap">The parts the add-in generates. Each one is a separate component, so you can export them one at a time.</div></div>
+
+<!-- ================================================================== -->
+<h2 id="box">Box size</h2>
+<div class="fig"><img src="figures/box.svg" alt="box"><div class="cap">True scale, default settings. Width runs along the hinges; Depth runs from the hinges to the latches. All three sizes are outside the
+body: the rim, hinges and latches stick out beyond them, and the Fit box shows the true overall size.</div></div>
+
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Width (X, hinge side)</td><td>Outside width of the box body, along the hinge side.</td></tr>
+<tr><td>Depth (Y, hinge to latch)</td><td>Outside depth of the box body, from the hinge side to the latch side. The hinges and latches
+add about 18 mm to this for M3 (more for bigger bolts). Keep the overall Depth under 256 mm to fit a P1S/X1 plate; the Fit box warns you.</td></tr>
+<tr><td>Height (Z, closed)</td><td>Outside height of the closed box, from the base floor to the lid top. Greyed out while
+“Height generated automatically from contents” is ticked (see below).</td></tr>
+<tr><td>Lid : Base ratio</td><td>Lid height relative to base height: 1 = equal halves, 0.5 = lid half as tall as the base. The base is never made shallower than the base compartments.</td></tr>
+<tr><td>Corner radius, External wall thickness, Floor / lid top thickness</td><td>Outside corner rounding, side-wall thickness, and the thickness of the base floor and lid top.</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="height">Height &amp; “Height generated automatically from contents”</h2>
+<p>The inside of the closed box has to hold the base compartments, the tray, the tray handle, and a bit of headroom.
+<b>Height generated automatically from contents</b> does that sum for you, so the box comes out exactly tall enough. Untick it to type your own
+Height; if the contents will not fit, the Fit box shows an error and the minimum Height you need.</p>
+<div class="fig"><img src="figures/height.svg" alt="height"><div class="cap">Automatic height = floor + base compartment height + tray height + handle space + headroom + lid top.
+With no tray, the tray, handle and headroom terms are 0 (Headroom is greyed out until you add a tray). With no base compartments, the tray sits on the floor.</div></div>
+<div class="tip">With “Extend handle to lid” ticked, the handle is cut to stop 0.5 mm under the closed lid, so shutting the lid
+holds the tray down and it can't rattle.</div>
+
+<!-- ================================================================== -->
+<h2 id="rim">Rim / seal</h2>
+<p>Where the base and lid meet, the wall thickens outward into a rim. The rim gives the halves a wide, flat face to close on
+and makes room for the seal.</p>
+<div class="fig"><img src="figures/rim_tongue.svg" alt="rim tongue"><img src="figures/rim_gasket.svg" alt="rim gasket"><img src="figures/rim_none.svg" alt="rim none"><div class="cap">True-scale sections of the closed rim for each Seal option (base grey, lid blue).</div></div>
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Seal</td><td><b>Tongue &amp; groove</b> (default), <b>Gasket (TPU)</b>, or <b>None (flat)</b>.</td></tr>
+<tr><td>Rim overhang</td><td>How far the rim sticks out past the wall. The rim face is Wall + Rim overhang wide (4 mm by default).</td></tr>
+<tr><td>Rim height</td><td>Height of the vertical part of the rim, above the 45° flare.</td></tr>
+<tr><td>Bottom chamfer</td><td>45° chamfer around the bottom edge of the base and the top edge of the lid. It stops elephant's foot from showing.</td></tr>
+<tr><td>Groove / Tongue radius</td><td>Tongue &amp; groove only. Keep the tongue about 0.2 mm smaller than the groove.</td></tr>
+</table>
+
+<h2 id="gasket">TPU gasket</h2>
+<p>With <b>Seal = Gasket (TPU)</b>, the add-in cuts a channel into the base rim and adds a separate part,
+<b>Gasket (print TPU)</b>: a closed ring that sits in the channel and stands a little above the rim. When you latch the lid
+down, it squashes the ring.</p>
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Channel width</td><td>Width of the channel in the rim. Leave at least 0.8 mm of rim each side (the add-in checks this).</td></tr>
+<tr><td>Channel depth</td><td>How deep the channel is. The gasket is this tall plus the squish.</td></tr>
+<tr><td>Gasket squish</td><td>How far the gasket stands above the rim, which is how much it gets compressed. 0.3–0.5 mm suits 95A TPU.
+More squish seals better but makes the latches harder to close.</td></tr>
+<tr><td>Gasket side clearance</td><td>Gap each side between gasket and channel, so the ring drops in without stretching.</td></tr>
+</table>
+<div class="tip">Print the gasket flat in 95A TPU at 100% infill. If the latches feel too stiff, lower Gasket squish before you
+touch Latch snap.</div>
+
+<!-- ================================================================== -->
+<h2 id="hinge">Hinge / latch</h2>
+<p>Every hinge and latch is held together by a bolt. Pick the <b>Bolt</b> size and <b>Bolt length</b>; all the other hinge and
+latch sizes scale from the bolt (M3 × 30 reproduces the original X1/P1 toolbox). Each hinge/latch pair takes 3 bolts:
+the hinge, the latch pivot, and the catch the latch hooks onto.</p>
+<div class="fig"><img src="figures/hinge_top.svg" alt="hinge top"><img src="figures/hinge.svg" alt="hinge"><img src="figures/latch.svg" alt="latch"><div class="cap">True scale for the default M3 × 30 bolt. Top: what Bolt length covers. Middle: the two knuckle types. Bottom: the latch hooks over the catch bolt on the lid and pivots on the bolt in the base.</div></div>
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Hinge/Latch count</td><td>How many hinges along the back; the front gets the same number of latches. 0 = automatic (2 for boxes under 260 mm wide, otherwise 3).</td></tr>
+<tr><td>Inset from ends</td><td>Distance from each end of the box to the outer hinge/latch (see Box size, top view).</td></tr>
+<tr><td>Bolt</td><td>M2.5, M3, M4 or M5. Sets the hole size (0.9 × d) and the knuckle size.</td></tr>
+<tr><td>Bolt length</td><td>Each hinge/latch is exactly this long, so a bolt of this length passes right through. Too short and there's no room for the lid knuckle; the add-in rejects it.</td></tr>
+<tr><td>Generate latch part</td><td>Puts a latch at every latch position. They are copies of one component, so editing one updates all of them.</td></tr>
+<tr><td>Latch snap</td><td>How much the hook pinches the catch bolt before it clicks over. More = firmer, but harder to open.</td></tr>
+<tr><td>Latch thumb tab</td><td>Length of the lever above the hook.</td></tr>
+</table>
+
+<h3>Joints: open it in Fusion</h3>
+<p>The lid is joined to the base by a rotating joint on the hinge axis (<b>Lid hinge</b>), and each latch by one on its pivot
+bolt (<b>Latch 1 pivot</b>, …). The base is grounded. Drag the lid or a latch to swing it, or right-click the joint in the
+browser › <i>Drive Joints</i> to type an angle. Each joint stops at 0° (closed) and 180° (fully open). Flip the latches out before you open the lid.
+The tray has a <b>Tray slide</b> joint: it only moves side-to-side (to the right, seen from the front), staying level, from its home position out until it is clear of the box, so you can see the base compartments. It cannot go past home.</p>
+<h3>Bolt holes print round</h3>
+<p>The bolt holes lie on their side when printed, so their tops would sag. Each hole gets a small 45° point on top (a
+“teardrop”) that prints without sagging; the bolt still threads into the round part. The point is on the side that faces up
+when printed: up for the base, and up for the lid once it's flipped onto its top.</p>
+
+<!-- ================================================================== -->
+<h2 id="compartments">Compartments</h2>
+<p>There are two layers, and you can turn each one on or off:</p>
+<table>
+<tr><th>Layer</th><th>What it is</th></tr>
+<tr><td>Base compartments</td><td>Built into the base and printed as one piece with it. You set their height; their dividers rise from the base floor.
+A thin ledge (<i>Outer wall / tray ledge</i>) runs round the edge for the tray to sit on.</td></tr>
+<tr><td>Removable tray</td><td>One lift-out tray that sits on the base compartments, or on the floor if there are none. Optional handle:
+<b>Center</b> (a solid grip plate with a rounded top and rounded edges, blended into the floor and dividers; see “Where the handle goes” below) or <b>Notches</b> (finger cut-outs in both ends).</td></tr>
+</table>
+
+<h3>Where the handle goes</h3>
+<p>The center handle always sits <i>inside</i> a divider wall, so it never splits a compartment. Of all the dividers (both
+directions), it takes the spot closest to the middle of the tray and runs along that divider, up to <i>Handle length</i>.
+A divider too short for the full handle gets a shorter one, but only if nothing more central is available. With no dividers,
+the handle runs side-to-side through the middle.</p>
+
+<h2 id="layout">Layout editor</h2>
+<p>The <b>Layout</b> tab holds the editor. Pick <b>Base</b> or <b>Tray</b> at the top. Each one starts as a single compartment.</p>
+<div class="fig"><svg viewBox="0 0 680 140">
+  <rect class="comp" x="20" y="30" width="150" height="90" rx="6"/>
+  <text class="t" x="95" y="20" text-anchor="middle">start: one compartment</text>
+  <path class="lead" d="M180 75 H226" marker-end="url(#ar)"/><text class="t" x="203" y="66" text-anchor="middle">Split</text>
+  <text class="t" x="203" y="94" text-anchor="middle">Vertical, 3</text>
+  <rect class="comp" x="240" y="30" width="48" height="90" rx="6"/><rect class="comp" x="291" y="30" width="48" height="90" rx="6"/>
+  <rect class="comp" x="342" y="30" width="48" height="90" rx="6"/>
+  <path class="lead" d="M400 75 H446" marker-end="url(#ar)"/><text class="t" x="423" y="66" text-anchor="middle">drag</text>
+  <text class="t" x="423" y="94" text-anchor="middle">2 → 3</text>
+  <rect class="comp" x="460" y="30" width="48" height="90" rx="6"/><rect class="comp" x="511" y="30" width="99" height="90" rx="6" style="stroke:#f0a030;stroke-width:3"/>
+  <text class="t" x="560" y="20" text-anchor="middle">merged</text>
+</svg><div class="cap">Split the selected compartment, then drag across neighbours to merge them back into one rectangle.</div></div>
+<table>
+<tr><th>Action</th><th>How</th></tr>
+<tr><td>Select</td><td>Click a compartment. Its size in mm is shown under the picture (inside the walls and dividers).</td></tr>
+<tr><td>Split</td><td><b>Vertical</b> puts dividers front-to-back, making side-by-side compartments. <b>Horizontal</b> puts dividers side-to-side, making front and back compartments. “into” sets how many (2–6).</td></tr>
+<tr><td>Merge</td><td>Drag from one compartment to another. Everything inside the dashed rectangle becomes one compartment; the rectangle grows to take in any compartment it only partly covers.</td></tr>
+<tr><td>Reset</td><td>Back to a single compartment.</td></tr>
+<tr><td>Label</td><td>Label style and text for the selected compartment. See <a href="#labels">Labels</a>.</td></tr>
+<tr><td>Pocket depth</td><td>How deep the compartment is: <code>full</code>, or a depth in mm for a shallower pocket (for small parts). Not the label.</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="labels">Labels</h2>
+<p>Each compartment can have one label: <b>None</b>, <b>Offset tab</b> or <b>Floor</b>. The sketches are sections through the
+back wall of a compartment (the back is on the right).</p>
+<div class="fig"><img src="figures/labels.svg" alt="labels"></div>
+<table>
+<tr><th>Setting (Labels group)</th><th>What it does</th></tr>
+<tr><td>Tab position / Tab width</td><td>Width of the tab (0 = the full compartment width) and whether it sits left, center or right.</td></tr>
+<tr><td>Tab depth / thickness</td><td>How far the tab reaches forward off the back wall, and the thickness of its flat top. Tabs shrink to fit shallow or short compartments; below 5 mm they are skipped, with a note.</td></tr>
+<tr><td>Offset tab drop</td><td>How far the tab sits below the top (1 mm). The letters are raised by the same amount, so they always finish flush.</td></tr>
+<tr><td>Floor label depth</td><td>How deep Floor letters are cut (0.6 mm = 3 layers at 0.2 mm).</td></tr>
+<tr><td>Text height / Font</td><td>Text height 0 = sized automatically to fit the tab or floor. Font is picked from the fonts installed on this computer (default Barlow).</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="lid">Lid label</h2>
+<p>The <b>Lid</b> tab puts text on the outside of the lid top. The preview shows the lid from above with the box closed
+(hinges at the top, latches at the bottom). Drag the text to place it; it snaps to the centre lines and turns red if it
+runs off the flat part of the lid. The preview measures the text in your font, so the add-in can centre it accurately.</p>
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Text / Font / Text height</td><td>The Font list shows the fonts installed on this computer (default Barlow).</td></tr>
+<tr><td>Bold / Underline</td><td>Fusion text styles; the preview shows them too.</td></tr>
+<tr><td>Position X / Y</td><td>Offset from the centre of the lid. +X = right, +Y = towards the hinges. Dragging in the preview fills these in; <b>Centre on lid</b> zeroes them.</td></tr>
+<tr><td>Rotation</td><td>Degrees anticlockwise seen from above. 0 reads from the front.</td></tr>
+<tr><td>Style</td><td><b>Engrave</b>: letters cut into the lid. <b>Inlay (2-colour, AMS)</b>: same cut, plus a separate body
+<i>Lid label (inlay)</i> that fills it flush. Export the lid and the inlay together, then give the inlay another filament in Bambu Studio.</td></tr>
+<tr><td>Depth</td><td>How deep the letters go. At least 0.6 mm of lid must remain.</td></tr>
+</table>
+<div class="tip">The lid prints top-down, so the label is on the bed side. Engraved letters print cleanly there, and an inlay
+gives the letters a crisp first-layer finish.</div>
+
+<!-- ================================================================== -->
+<h2 id="walls">Walls / fillets</h2>
+<div class="fig"><img src="figures/walls.svg" alt="walls"><div class="cap">Section through the base with its compartments and the tray resting on them. Pocket corner radius rounds the
+pocket corners seen from above; the floor fillet (scoop) rounds the bottom edges so parts slide out easily.</div></div>
+<table>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Tray clearance to box</td><td>Gap each side between the tray and the box walls (0.2 mm).</td></tr>
+<tr><td>Outer wall / tray ledge</td><td>Wall round the compartments. In the base, this is also the ledge the tray rests on. Lower it for bigger pockets.</td></tr>
+<tr><td>Divider</td><td>Thickness of the walls between compartments.</td></tr>
+<tr><td>Tray floor</td><td>Tray floor thickness. Base compartments use the box floor.</td></tr>
+<tr><td>Pocket corner radius / Floor fillet</td><td>Corner rounding seen from above / rounding of the pocket bottom edges.</td></tr>
+<tr><td>Handle thickness / length</td><td>Size of the center handle plate.</td></tr>
+</table>
+
+<!-- ================================================================== -->
+<h2 id="print">Printing &amp; assembly</h2>
+<table>
+<tr><th>Part</th><th>Notes</th></tr>
+<tr><td>Base</td><td>Print floor-down. The knuckle supports are 45°, so no supports are needed.</td></tr>
+<tr><td>Lid</td><td>It is shown closed in Fusion; flip it in the slicer so its top is on the bed.</td></tr>
+<tr><td>Tray</td><td>Print floor-down.</td></tr>
+<tr><td>Latch</td><td>Print lying on its side (profile face down), one per latch position. Edges are rounded except at the hook seat, which keeps its snap.</td></tr>
+<tr><td>Gasket</td><td>TPU, flat, 100% infill. Press it into the base channel.</td></tr>
+<tr><td>Bolts</td><td>3 per hinge/latch pair, of the size and length you chose. Screw them in; they cut their own thread.</td></tr>
+</table>
+
+<h2 id="params">Parameters</h2>
+<p>Every number in the dialog is also saved as a User Parameter named <code>tb_…</code> (Modify › Change Parameters). The
+dialog reads them back the next time it opens, so you can tweak a value there and press OK to rebuild. Compartment
+layouts are saved with the design, not as parameters.</p>
+</main>
+</body>
+</html>

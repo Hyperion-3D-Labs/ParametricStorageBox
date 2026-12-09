@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font: 12px "Segoe UI", Arial, sans-serif; color: #333; background: #f4f4f4;
+               user-select: none; overflow: hidden; }
+  #wrap { padding: 4px 8px; }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 5px; }
+  .row > .k { width: 54px; color: #555; flex: none; }
+  .grow { flex: 1; min-width: 0; }
+  #tabs button { border: 1px solid #bbb; background: #e8e8e8; padding: 2px 10px; border-radius: 3px; cursor: pointer; }
+  #tabs button.on { background: #fff; border-color: #f0a030; font-weight: 600; }
+  #tabs button:disabled { opacity: .45; cursor: default; }
+  #hint { margin-left: auto; color: #888; font-size: 11px; }
+  #stage { display: flex; justify-content: center; margin-top: 5px; }
+  #grid { position: relative; background: #d8d8d8; border: 2px solid #888; border-radius: 8px; touch-action: none; }
+  .comp { position: absolute; background: #4a6f9c; border: 2px solid #3c5b80; border-radius: 4px; overflow: hidden;
+          color: #fff; display: flex; align-items: center; justify-content: center; font-size: 10px; cursor: pointer; }
+  .comp.sel { border-color: #f0a030; box-shadow: 0 0 0 2px #f0a030; }
+  .comp .tab { position: absolute; background: #c9d6e6; color: #234; font-size: 9px; line-height: 1;
+               display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+  .comp .tab.offset { border: 1px dashed #234; }
+  .comp .mid { text-align: center; line-height: 1.25; pointer-events: none; }
+  .comp .mid i { font-style: normal; background: rgba(255,255,255,.85); color: #234; padding: 0 3px; border-radius: 2px; }
+  #drag { position: absolute; border: 2px dashed #f0a030; background: rgba(240,160,48,.25); border-radius: 4px;
+          pointer-events: none; display: none; z-index: 5; }
+  button { padding: 2px 8px; font-size: 12px; cursor: pointer; }
+  select, input[type=text] { padding: 2px 4px; border: 1px solid #bbb; border-radius: 2px; font-size: 12px; }
+  input[type=text] { width: 100%; }
+  #err { color: #b00; font-size: 11px; min-height: 14px; margin-top: 4px; }
+  #off { color: #888; text-align: center; padding: 40px 0; display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="row" id="tabs" style="margin-top:0"><span id="hint">drag across = merge · click = select</span></div>
+  <div id="stage"><div id="grid"><div id="drag"></div></div></div>
+  <div id="off">This section is turned off.</div>
+  <div id="controls">
+    <div class="row"><span class="k">Selected</span><b id="selname" class="grow">-</b></div>
+    <div class="row"><span class="k">Split</span>
+      <button id="splitV" title="Split side by side (vertical divider)">&#9707; Vertical</button>
+      <button id="splitH" title="Split front/back (horizontal divider)">&#9636; Horizontal</button>
+      <span>into</span><select id="parts"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+      <button id="reset" style="margin-left:auto">Reset</button></div>
+    <div class="row"><span class="k">Label</span>
+      <select id="style"><option value="none">None</option><option value="offset">Offset tab</option>
+        <option value="floor">Floor</option></select>
+      <input type="text" id="text" class="grow" placeholder="label text" maxlength="40"></div>
+    <div class="row"><span class="k" style="width:78px">Pocket depth</span><input type="text" id="depth" style="width:70px" placeholder="full">
+      <span id="full" style="color:#777"></span></div>
+  </div>
+  <div id="err"></div>
+</div>
+<script>
+"use strict";
+const EPS = 1e-4;
+let ST = {sections: [], tabDepth: 10, tabW: 0, tabAlign: 'center'};
+const SEC = {};              // key -> {comps, sel, meta}
+let cur = 'base';
+const $ = id => document.getElementById(id);
+const r6 = v => Math.round(v * 1e6) / 1e6;
+const defaultLayout = () => [{r: [0, 0, 1, 1], s: 'offset', t: '', d: null}];
+
+function parseLayout(text) {
+  text = (text || '').trim();
+  if (!text) return defaultLayout();
+  const raw = JSON.parse(text);
+  const comps = raw.map(c => ({r: c.r.map(Number), s: (c.s === 'tab' || c.s === 'angled') ? 'offset' : (c.s || 'none'),
+                               t: c.t || '', d: c.d == null ? null : +c.d}));
+  const area = comps.reduce((a, c) => a + (c.r[2] - c.r[0]) * (c.r[3] - c.r[1]), 0);
+  if (Math.abs(area - 1) > 1e-3) throw new Error('layout does not cover the tray');
+  return comps;
+}
+function encodeLayout(comps) {
+  return JSON.stringify(comps.map(c => ({r: c.r.map(r6), s: c.s, t: c.t, d: c.d})));
+}
+function sortComps(cs) { cs.sort((a, b) => (Math.round(a.r[1] * 1e4) - Math.round(b.r[1] * 1e4)) || (a.r[0] - b.r[0])); }
+
+function applyState(st) {
+  ST = st;
+  st.sections.forEach(m => {
+    const old = SEC[m.key];
+    if (old && encodeLayout(old.comps) === (m.layout || '').trim()) { old.meta = m; return; }
+    if (old && !(m.layout || '').trim() && old.comps.length === 1 && encodeLayout(old.comps) === encodeLayout(defaultLayout())) { old.meta = m; return; }
+    let comps, err = '';
+    try { comps = parseLayout(m.layout); } catch (e) { comps = defaultLayout(); err = 'Layout reset: ' + e.message; }
+    sortComps(comps);
+    SEC[m.key] = {comps, sel: 0, meta: m, err};
+  });
+  if (!SEC[cur] || !SEC[cur].meta.on) {
+    const on = st.sections.find(m => m.on);
+    if (on) cur = on.key;
+  }
+  renderTabs(); render();
+}
+
+function send() {
+  const s = SEC[cur];
+  const layout = encodeLayout(s.comps);
+  s.meta.layout = layout;
+  const payload = JSON.stringify({sec: cur, layout});
+  if (window.adsk && adsk.fusionSendData) adsk.fusionSendData('layout', payload);
+  else (window.__sent = window.__sent || []).push(payload);
+}
+
+// ---------- geometry ----------
+let G = null;
+function geo(m) {
+  const box = $('stage').clientWidth - 8, maxH = 175;
+  const aspect = m.W / m.L;
+  let w = box, h = w * aspect;
+  if (h > maxH) { h = maxH; w = h / aspect; }
+  const pad = 5;
+  return {w, h, pad, iw: w - 2 * pad, ih: h - 2 * pad, gap: 3};
+}
+function px(c) {
+  const g = G, half = g.gap / 2;
+  const x0 = g.pad + c.r[0] * g.iw + (c.r[0] > EPS ? half : 0);
+  const x1 = g.pad + c.r[2] * g.iw - (c.r[2] < 1 - EPS ? half : 0);
+  const y0 = g.pad + c.r[1] * g.ih + (c.r[1] > EPS ? half : 0);
+  const y1 = g.pad + c.r[3] * g.ih - (c.r[3] < 1 - EPS ? half : 0);
+  return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
+}
+function mm(c, m) {   // compartment size in mm (minus dividers)
+  const dv = m.div;
+  const w = (c.r[2] - c.r[0]) * m.L - (c.r[0] > EPS ? dv / 2 : 0) - (c.r[2] < 1 - EPS ? dv / 2 : 0);
+  const d = (c.r[3] - c.r[1]) * m.W - (c.r[1] > EPS ? dv / 2 : 0) - (c.r[3] < 1 - EPS ? dv / 2 : 0);
+  return [w, d];
+}
+
+// ---------- rendering ----------
+function renderTabs() {
+  const tabs = $('tabs');
+  [...tabs.querySelectorAll('button')].forEach(b => b.remove());
+  [...ST.sections].reverse().forEach(m => {
+    const b = document.createElement('button');
+    b.textContent = m.name + (m.on ? '' : ' (off)');
+    if (m.key === cur) b.className = 'on';
+    b.onclick = () => { cur = m.key; renderTabs(); render(); };
+    tabs.prepend(b);
+  });
+}
+
+function render() {
+  const s = SEC[cur]; if (!s) return;
+  const m = s.meta;
+  $('off').style.display = m.on ? 'none' : 'block';
+  $('stage').style.display = m.on ? 'flex' : 'none';
+  $('controls').style.display = m.on ? 'block' : 'none';
+  G = geo(m);
+  const grid = $('grid');
+  grid.style.width = G.w + 'px'; grid.style.height = G.h + 'px';
+  [...grid.querySelectorAll('.comp')].forEach(n => n.remove());
+  s.comps.forEach((c, k) => {
+    const r = px(c), d = document.createElement('div');
+    d.className = 'comp' + (k === s.sel ? ' sel' : '');
+    Object.assign(d.style, {left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px'});
+    const [wmm, dmm] = mm(c, m);
+    if (c.s === 'offset') {
+      const tb = document.createElement('div');
+      tb.className = 'tab ' + c.s;
+      const th = Math.max(5, Math.min(r.h * 0.45, r.h * ST.tabDepth / dmm));
+      let fw = 1, left = 0;
+      if (ST.tabW > 0) {
+        fw = Math.min(1, ST.tabW / wmm);
+        left = ST.tabAlign === 'left' ? 0 : ST.tabAlign === 'right' ? 1 - fw : (1 - fw) / 2;
+      }
+      Object.assign(tb.style, {top: '2px', height: th + 'px', width: (fw * 100) + '%', left: (left * 100) + '%'});
+      tb.textContent = c.t;
+      d.appendChild(tb);
+    }
+    const mid = document.createElement('div');
+    mid.className = 'mid';
+    let html = '';
+    if (c.s === 'floor' && c.t) html += '<i>' + c.t.replace(/</g, '&lt;') + '</i><br>';
+    if (r.w > 34 && r.h > 26) html += Math.round(wmm) + '×' + Math.round(dmm);
+    if (c.d !== null) html += '<br>' + c.d + ' deep';
+    mid.innerHTML = html;
+    d.appendChild(mid);
+    grid.appendChild(d);
+  });
+  const c = s.comps[s.sel];
+  if (c) {
+    const [wmm, dmm] = mm(c, m);
+    $('selname').textContent = '#' + (s.sel + 1) + '  ·  ' + wmm.toFixed(1) + ' × ' + dmm.toFixed(1) + ' mm';
+    $('style').value = c.s;
+    if (document.activeElement !== $('text')) $('text').value = c.t;
+    if (document.activeElement !== $('depth')) $('depth').value = c.d === null ? 'full' : c.d;
+  }
+  $('full').textContent = 'full = ' + (+m.full.toFixed(1)) + ' mm';
+  $('err').textContent = s.err || '';
+}
+
+// ---------- interaction ----------
+function compAtPoint(ev) {
+  const b = $('grid').getBoundingClientRect();
+  const fx = (ev.clientX - b.left - G.pad) / G.iw, fy = (ev.clientY - b.top - G.pad) / G.ih;
+  const cs = SEC[cur].comps;
+  let best = 0, bd = 1e9;
+  cs.forEach((c, k) => {
+    const dx = Math.max(c.r[0] - fx, 0, fx - c.r[2]), dy = Math.max(c.r[1] - fy, 0, fy - c.r[3]);
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = k; }
+  });
+  return best;
+}
+const bbox = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+const overlaps = (a, r) => Math.min(a[2], r[2]) - Math.max(a[0], r[0]) > EPS && Math.min(a[3], r[3]) - Math.max(a[1], r[1]) > EPS;
+const within = (a, r) => a[0] >= r[0] - EPS && a[1] >= r[1] - EPS && a[2] <= r[2] + EPS && a[3] <= r[3] + EPS;
+function expand(r, comps) {
+  let ch = true;
+  while (ch) {
+    ch = false;
+    for (const c of comps) if (overlaps(c.r, r) && !within(c.r, r)) { r = bbox(r, c.r); ch = true; }
+  }
+  return r;
+}
+
+let drag = null;
+$('grid').addEventListener('pointerdown', ev => {
+  if (!SEC[cur] || !SEC[cur].meta.on) return;
+  $('grid').setPointerCapture(ev.pointerId);
+  const k = compAtPoint(ev);
+  drag = {a: k, b: k};
+});
+$('grid').addEventListener('pointermove', ev => {
+  if (!drag) return;
+  drag.b = compAtPoint(ev);
+  if (drag.a === drag.b) { $('drag').style.display = 'none'; return; }
+  const cs = SEC[cur].comps;
+  const r = expand(bbox(cs[drag.a].r, cs[drag.b].r), cs), p = px({r});
+  Object.assign($('drag').style, {display: 'block', left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: p.h + 'px'});
+});
+$('grid').addEventListener('pointerup', ev => {
+  if (!drag) return;
+  $('drag').style.display = 'none';
+  const s = SEC[cur], a = drag.a, b = compAtPoint(ev);
+  drag = null;
+  if (a === b) { s.sel = a; render(); return; }
+  const base = s.comps[a];
+  const r = expand(bbox(base.r, s.comps[b].r), s.comps);
+  const merged = {r, s: base.s, t: base.t, d: base.d};
+  s.comps = s.comps.filter(c => !within(c.r, r));
+  s.comps.push(merged);
+  sortComps(s.comps);
+  s.sel = s.comps.indexOf(merged);
+  render(); send();
+});
+
+function edit(fn) { const s = SEC[cur], c = s && s.comps[s.sel]; if (!c) return; fn(c, s); s.err = ''; render(); send(); }
+function split(vertical) {
+  edit((c, s) => {
+    const n = +$('parts').value, out = [];
+    for (let i = 0; i < n; i++) {
+      const r = c.r.slice();
+      if (vertical) { r[0] = c.r[0] + (c.r[2] - c.r[0]) * i / n; r[2] = c.r[0] + (c.r[2] - c.r[0]) * (i + 1) / n; }
+      else { r[1] = c.r[1] + (c.r[3] - c.r[1]) * i / n; r[3] = c.r[1] + (c.r[3] - c.r[1]) * (i + 1) / n; }
+      out.push({r: r.map(r6), s: c.s, t: i === 0 ? c.t : '', d: c.d});
+    }
+    s.comps = s.comps.filter(x => x !== c).concat(out);
+    sortComps(s.comps);
+    s.sel = s.comps.indexOf(out[0]);
+  });
+}
+$('splitV').onclick = () => split(true);
+$('splitH').onclick = () => split(false);
+$('reset').onclick = () => edit((c, s) => { s.comps = defaultLayout(); s.sel = 0; });
+$('style').onchange = () => edit(c => { c.s = $('style').value; });
+$('text').oninput = () => edit(c => { c.t = $('text').value.replace(/"/g, ''); if (c.t && c.s === 'none') c.s = 'offset'; });
+$('depth').onchange = () => edit((c, s) => {
+  const v = $('depth').value.trim().toLowerCase(), n = parseFloat(v);
+  c.d = (v === '' || v === 'full' || !(n > 0) || n >= s.meta.full) ? null : Math.round(n * 10) / 10;
+});
+window.addEventListener('resize', render);
+
+// ---------- Fusion bridge ----------
+window.fusionJavaScriptHandler = {
+  handle(action, data) {
+    try { if (action === 'state') applyState(JSON.parse(data)); } catch (e) { $('err').textContent = 'editor: ' + e.message; }
+    return 'OK';
+  }
+};
+function boot() {
+  if (!(window.adsk && adsk.fusionSendData)) { setTimeout(boot, 100); return; }
+  const r = adsk.fusionSendData('ready', '{}');
+  const h = s => { if (s) applyState(JSON.parse(s)); };
+  if (r && r.then) r.then(h); else h(r);
+}
+boot();
+</script>
+</body>
+</html>

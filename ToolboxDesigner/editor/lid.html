@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #f4f4f4; font: 12px "Segoe UI", Arial, sans-serif; color: #333;
+               overflow: hidden; user-select: none; }
+  #wrap { padding: 4px 8px; }
+  #hint { color: #888; font-size: 11px; margin-bottom: 3px; }
+  svg { width: 100%; display: block; touch-action: none; }
+  .rim { fill: #dfe3e8; stroke: #8a939c; stroke-width: .5; }
+  .top { fill: #c9d1da; stroke: #66717c; stroke-width: .6; }
+  .cross { stroke: #9aa4ae; stroke-width: .3; stroke-dasharray: 2 1.5; }
+  .side { fill: #6b7680; font-size: 4.2px; text-anchor: middle; }
+  #label { fill: #2f4a6b; cursor: move; }
+  #label.bad { fill: #c0392b; }
+  #off { fill: rgba(244,244,244,.75); }
+  #offt { fill: #666; font-size: 6px; text-anchor: middle; }
+  #pos { color: #555; font-size: 11px; margin-top: 3px; min-height: 14px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hint">Lid seen from above, box closed. Drag the text to place it; it snaps to the centre lines.</div>
+  <svg id="svg"></svg>
+  <div id="pos"></div>
+</div>
+<script>
+"use strict";
+const NS = 'http://www.w3.org/2000/svg';
+let ST = null, lastRatio = 0, drag = null;
+const $ = id => document.getElementById(id);
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || $('svg')).appendChild(e);
+  return e;
+}
+function rr(w, h, r) { return {x: -w / 2, y: -h / 2, width: w, height: h, rx: Math.max(0, r), ry: Math.max(0, r)}; }
+function send(action, obj) {
+  const s = JSON.stringify(obj);
+  if (window.adsk && adsk.fusionSendData) adsk.fusionSendData(action, s);
+  else (window.__sent = window.__sent || []).push([action, s]);
+}
+
+function render() {
+  const s = ST, svg = $('svg');
+  if (!s) return;
+  svg.innerHTML = '';
+  const RW = s.L + 2 * s.e, RD = s.W + 2 * s.e, pad = 9;
+  svg.setAttribute('viewBox', `${-RW / 2 - pad} ${-RD / 2 - pad} ${RW + 2 * pad} ${RD + 2 * pad}`);
+  const maxH = 250, ratio = (RD + 2 * pad) / (RW + 2 * pad);
+  svg.style.height = Math.min(maxH, svg.clientWidth * ratio) + 'px';
+  el('rect', Object.assign({class: 'rim'}, rr(RW, RD, s.R + s.e)));
+  const flat = el('rect', Object.assign({class: 'top', id: 'flat'}, rr(s.L - 2 * s.c, s.W - 2 * s.c, s.R - s.c)));
+  el('line', {class: 'cross', x1: -RW / 2, y1: 0, x2: RW / 2, y2: 0});
+  el('line', {class: 'cross', x1: 0, y1: -RD / 2, x2: 0, y2: RD / 2});
+  el('text', {class: 'side', x: 0, y: -RD / 2 - 3}).textContent = 'HINGE SIDE (back)';
+  el('text', {class: 'side', x: 0, y: RD / 2 + 6.5}).textContent = 'FRONT (latches)';
+  const t = el('text', {id: 'label', 'text-anchor': 'middle', 'dominant-baseline': 'central',
+                        'font-family': `"${s.font}", "Segoe UI", Arial, sans-serif`, 'font-size': s.h,
+                        'font-weight': s.bold ? 'bold' : 'normal', 'text-decoration': s.underline ? 'underline' : 'none',
+                        transform: `translate(${s.x} ${-s.y}) rotate(${-s.rot})`});
+  t.textContent = s.text || ' ';
+  // measured width -> Python uses it to centre the text exactly
+  try {
+    const n = Math.max(1, (s.text || '').length);
+    const r = t.getComputedTextLength() / (s.h * n);
+    if (r > 0.1 && Math.abs(r - lastRatio) > 0.004) { lastRatio = r; send('lid_metrics', {ratio: +r.toFixed(4)}); }
+  } catch (e) {}
+  // off the flat part of the lid?
+  const a = t.getBoundingClientRect(), b = flat.getBoundingClientRect();
+  const bad = a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom;
+  t.classList.toggle('bad', bad);
+  $('pos').textContent = `X ${s.x.toFixed(1)} mm · Y ${s.y.toFixed(1)} mm · ${s.h} mm tall` + (bad ? '  —  runs off the flat top!' : '');
+  if (!s.on) {
+    el('rect', {id: 'off', x: -RW / 2 - pad, y: -RD / 2 - pad, width: RW + 2 * pad, height: RD + 2 * pad});
+    el('text', {id: 'offt', x: 0, y: 2}).textContent = 'Lid label is off';
+  }
+  t.addEventListener('pointerdown', ev => {
+    if (!ST.on) return;
+    t.setPointerCapture(ev.pointerId);
+    const p = toMM(ev);
+    drag = {dx: ST.x - p.x, dy: ST.y - p.y};
+  });
+  t.addEventListener('pointermove', ev => {
+    if (!drag) return;
+    const p = toMM(ev);
+    let x = p.x + drag.dx, y = p.y + drag.dy;
+    if (Math.abs(x) < 2) x = 0;
+    if (Math.abs(y) < 2) y = 0;
+    ST.x = Math.round(x * 2) / 2; ST.y = Math.round(y * 2) / 2;
+    t.setAttribute('transform', `translate(${ST.x} ${-ST.y}) rotate(${-ST.rot})`);
+    $('pos').textContent = `X ${ST.x.toFixed(1)} mm · Y ${ST.y.toFixed(1)} mm`;
+  });
+  t.addEventListener('pointerup', () => {
+    if (!drag) return;
+    drag = null;
+    send('lid_pos', {x: ST.x, y: ST.y});
+    render();
+  });
+}
+function toMM(ev) {
+  const svg = $('svg'), pt = svg.createSVGPoint();
+  pt.x = ev.clientX; pt.y = ev.clientY;
+  const q = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return {x: q.x, y: -q.y};
+}
+function apply(s) { if (drag) return; ST = s; (document.fonts ? document.fonts.ready : Promise.resolve()).then(render); }
+window.addEventListener('resize', render);
+window.fusionJavaScriptHandler = {
+  handle(action, data) { try { if (action === 'lidstate') apply(JSON.parse(data)); } catch (e) {} return 'OK'; }
+};
+function boot() {
+  if (!(window.adsk && adsk.fusionSendData)) { setTimeout(boot, 100); return; }
+  const r = adsk.fusionSendData('lid_ready', '{}');
+  const h = s => { if (s) apply(JSON.parse(s)); };
+  if (r && r.then) r.then(h); else h(r);
+}
+boot();
+</script>
+</body>
+</html>
