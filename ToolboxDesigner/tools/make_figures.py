@@ -250,7 +250,14 @@ def pockets_yz(sec, S, x=0.0):
                 r = unary_union([r.buffer(-rs, join_style=1).buffer(rs, join_style=1, resolution=24),
                                  box(pk['y0'], top - pk['depth'] + rs, pk['y1'], top + 1)])
             cut.append(r)
-    return blk.difference(unary_union(cut)) if cut else blk
+    out = blk.difference(unary_union(cut)) if cut else blk
+    lip = sec.get('lip')
+    if lip and abs(x) >= sec['Lf'] / 2 - lip['len']:
+        lw = lip['W'] / 2
+        out = unary_union([out, box(-lw, z0, -Wf / 2, z0 + lip['h']), box(Wf / 2, z0, lw, z0 + lip['h'])])
+        r = min(1.0, 0.4 * lip['inset'])                      # lip-top-to-wall fillet (closing rounds inside corners only)
+        out = out.buffer(r, join_style=1, resolution=16).buffer(-r, join_style=1, resolution=16)
+    return out
 
 
 def offset_tab_yz(S, pk, top):
@@ -496,14 +503,78 @@ def fig_walls(S, g, xcut=-15.0):
     fg.dim((tw, 1), (Wd / 2, 1), 14, 'Wall %g' % t)
     if 'base' in sec:
         b = sec['base']
-        fg.leader((tw - S_['comp_wall'] / 2, b['top'] - 3), (y1 + 0.5, b['top'] - 3), 'ledge %g (tray sits on it)' % S_['comp_wall'])
+        fg.leader((tw - S_['comp_wall'] / 2, b['top'] - 3), (y1 + 0.5, b['top'] - 3), ('ledge %g (tray lips and ends sit on it)' if 'tray' in sec and sec['tray'].get('lip') else 'ledge %g (tray sits on it)') % S_['comp_wall'])
         fg.leader((tw - S_['comp_wall'] - 0.9, S['floor'] + 0.9), (y1 + 0.5, S['floor'] + 3), 'floor fillet (scoop)')
     if 'tray' in sec:
         tr = sec['tray']
-        fg.leader((tr['Wf'] / 2 + S_['tray_clear'] / 2, tr['top'] - 4), (y1 + 0.5, tr['top'] - 4), 'clearance %g' % S_['tray_clear'])
+        gap = tw - tr['Wf'] / 2
+        lab = ('gap %.1f = clearance %g + lip inset %g' % (gap, S_['tray_clear'], tr['lip']['inset'])
+               if tr.get('lip') else 'clearance %g' % S_['tray_clear'])
+        fg.leader((tr['Wf'] / 2 + gap / 2, tr['top'] - 4), (y1 + 0.5, tr['top'] - 4), lab)
         fg.leader((tr['Wf'] / 2 - S_['comp_wall'] / 2, tr['top'] - 1), (y1 + 0.5, tr['top'] - 0.5), 'tray wall %g' % S_['comp_wall'])
         fg.dim((y0 + 2, tr['z0']), (y0 + 2, tr['z0'] + tr['floor']), 14, 'tray floor %g' % tr['floor'])
     fg.save('walls.svg', 'Walls — base compartments and tray at the side wall (cut %g mm left of centre)' % -xcut)
+
+
+def fig_tray_lips(S, g):
+    """Side section at the latch side: closed lid, the arc its lowest inner edge sweeps when opening,
+    and the tray cut through a lip (end zone)."""
+    tr = [s_ for s_ in g['sections'] if s_['kind'] == 'tray'][0]
+    lip = tr['lip']
+    Hb, Wd, t, e = g['Hb'], S['size_y'], S['wall'], S['rim_ext']
+    base = mirror_y(shell_yz(S, g, 'base'))
+    lid = to_assembly(mirror_y(shell_yz(S, g, 'lid')), g)
+    y0, y1 = -Wd / 2 - e - 2, -Wd / 2 + 14
+    z0, z1 = tr['z0'] - 3, tr['top'] + 4
+    fg = Fig(y0, y1, z0, z1, 12, pad=(30, 40, 230, 30))
+    clip = box(y0, z0, y1, z1)
+    fg.geom(base.intersection(clip), 'base')
+    fg.geom(lid.intersection(clip), 'lid', opacity=0.55)
+    xl = -(tr['Lf'] / 2 - lip['len'] / 2)                     # inside a lip zone
+    fg.geom(pockets_yz(tr, S, xl).intersection(clip), 'tray')
+    # the lid's lowest inner front edge swings on a circle about the hinge pin
+    yp, Rl = g['yp_h'], g['yp_h'] + Wd / 2 - t
+    pts = []
+    for k in range(121):
+        a = math.radians(k * 0.15)
+        y, z = yp - Rl * math.cos(a), Hb + Rl * math.sin(a)
+        if y0 <= y <= y1 and z0 <= z <= z1:
+            pts.append((y, z))
+    for a_, b_ in zip(pts[:-1], pts[1:]):
+        fg.line(a_, b_, '#d9480f', 1.6, '6 4')
+    fg.line((y0, Hb), (y1, Hb), '#555', 0.8, '5 4')
+    fg.text(y1, Hb, 'seam', 'end', 11, dx=-2, dy=-5)
+    wf = -tr['Wf'] / 2
+    fg.dim((wf - lip['inset'], tr['top'] - 2), (wf, tr['top'] - 2), -16, 'inset %g' % lip['inset'])
+    if pts:
+        fg.leader(pts[len(pts) // 2], (y1 + 0.5, pts[len(pts) // 2][1]), 'lid swing (lowest inner edge)')
+    fg.leader((wf + 0.3, tr['top'] - 0.5), (y1 + 0.5, tr['top'] - 0.5), 'tray wall clears by %.1f' % tr['swing_clear'])
+    fg.leader((wf - lip['inset'] / 2, tr['z0'] + lip['h'] / 2), (y1 + 0.5, tr['z0'] + 2), 'lip %g tall, full width: locates the tray' % lip['h'])
+    fg.save('tray_lips.svg', 'Tray lips — latch side, section through a lip, lid closed')
+
+
+def fig_tray_lips_top(S, g):
+    """Plan of the tray footprint: set-in body and the lips at each end."""
+    tr = [s_ for s_ in g['sections'] if s_['kind'] == 'tray'][0]
+    lip = tr['lip']
+    Lf, Wb, W, R = tr['Lf'], tr['Wf'], lip['W'], lip['R']
+    fg = Fig(-Lf / 2 - 6, Lf / 2 + 6, -W / 2 - 6, W / 2 + 14, 3.2, pad=(30, 60, 30, 40))
+    full = rrect(Lf, W, R)
+    body = rrect(Lf, Wb, min(R, Wb / 2 - 0.5))
+    xs = Lf / 2 - lip['len']
+    r = min(1.0, 0.4 * lip['inset'])
+    outline = unary_union([body, full.difference(box(-xs, -W, xs, W))])
+    outline = outline.buffer(r, join_style=1, resolution=16).buffer(-r, join_style=1, resolution=16)   # inside joints
+    outline = outline.buffer(-r, join_style=1, resolution=16).buffer(r, join_style=1, resolution=16)   # outer corners
+    lips = outline.difference(body)
+    fg.geom(body, 'tray')
+    fg.geom(lips, 'comp')
+    fg.dim((-Lf / 2, W / 2), (-xs, W / 2), -14, 'lip %.0f%%' % S['tray_lip_len'])
+    fg.dim((xs, W / 2), (Lf / 2, W / 2), -14, 'lip %.0f%%' % S['tray_lip_len'])
+    fg.text(0, 0, 'tray body (front/back set in %g)' % lip['inset'], 'middle', 12)
+    fg.text(0, -W / 2 - 4, 'latch side', 'middle', 11, '#555')
+    fg.text(0, W / 2 + 9, 'hinge side', 'middle', 11, '#555')
+    fg.save('tray_lips_top.svg', 'Tray lips — footprint from above')
 
 
 def main():
@@ -525,6 +596,8 @@ def main():
     fig_latch(S, g)
     fig_labels(S, g)
     fig_walls(S, g)
+    fig_tray_lips(S, g)
+    fig_tray_lips_top(S, g)
     print('wrote', sorted(os.listdir(OUT)))
 
 

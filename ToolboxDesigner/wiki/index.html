@@ -200,6 +200,19 @@ directions), it takes the spot closest to the middle of the tray and runs along 
 A divider too short for the full handle gets a shorter one, but only if nothing more central is available. With no dividers,
 the handle runs side-to-side through the middle.</p>
 
+<h3 id="lips">Tray lips (lid clearance)</h3>
+<p>The lid swings on the hinge pin, which sits at the seam behind the box. As it opens, the bottom of its front wall
+(latch side) moves along an arc that curves in toward the tray. A full-width tray that rises above the seam would be
+hit by that wall. <b>Tray lips</b> (on by default) solve this the way the X1/P1 toolbox does:</p>
+<ul>
+<li>The tray's front and back walls are set in by <i>Lip inset</i> (2 mm) for the full height, so the swinging lid clears them.</li>
+<li>Short full-width lips at the bottom of each end (<i>Lip length</i>, the outer 20% of the tray at each end; <i>Lip height</i> 3.4 mm)
+keep the tray located in the box, with the usual tray clearance. The lip ends and every joint between a lip and the tray wall are rounded (up to 1 mm).</li>
+</ul>
+<p>The Fit box shows how much the lid clears the tray by. If it would hit, a warning gives the inset needed. Taller trays and
+shallower boxes need more inset: the overlap grows roughly as (tray height above the seam)&sup2; &divide; (2 &times; depth).</p>
+<div class="fig"><img src="figures/tray_lips.svg" alt="tray lips section"><img src="figures/tray_lips_top.svg" alt="tray lips plan"><div class="cap">True scale, default settings. Left: section through a lip on the latch side, with the arc the lid's lowest inner edge sweeps when opening. Right: the tray footprint from above, lips darker.</div></div>
+
 <h2 id="layout">Layout editor</h2>
 <p>The <b>Layout</b> tab holds the editor. Pick <b>Base</b> or <b>Tray</b> at the top. Each one starts as a single compartment.</p>
 <div class="fig"><svg viewBox="0 0 680 140">

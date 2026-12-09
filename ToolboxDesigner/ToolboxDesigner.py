@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.8.5'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.8.7'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -44,6 +44,9 @@ DEFAULTS = {
     # base compartments (fused into the base) + one removable tray
     'base_on': 1, 'base_h': 22.0, 'base_layout': '',
     'tray_on': 1, 'tray_h': 17.4, 'tray_layout': '',
+    # tray lips (X1/P1 style): the tray's front/back walls are set in so the opening lid clears them;
+    # short full-width lips at the bottom of each end locate the tray in the box
+    'tray_lip': 1, 'tray_lip_inset': 2.0, 'tray_lip_h': 3.4, 'tray_lip_len': 20.0,
     'handle': 'center', 'handle_auto': 1, 'handle_h': 10.0,
     # walls
     'tray_clear': 0.2, 'comp_wall': 1.6, 'comp_div': 1.2, 'tray_floor': 1.2,
@@ -67,14 +70,15 @@ PARAM_KEYS = {
     'gasket_w': 'mm', 'gasket_d': 'mm', 'gasket_squish': 'mm', 'gasket_clear': 'mm',
     'hw_count': '', 'hw_inset': 'mm', 'bolt_d': 'mm', 'bolt_len': 'mm',
     'make_latch': '', 'latch_snap': 'mm', 'latch_tab': 'mm',
-    'base_on': '', 'base_h': 'mm', 'tray_on': '', 'tray_h': 'mm', 'handle_auto': '', 'handle_h': 'mm',
+    'base_on': '', 'base_h': 'mm', 'tray_on': '', 'tray_h': 'mm',
+    'tray_lip': '', 'tray_lip_inset': 'mm', 'tray_lip_h': 'mm', 'tray_lip_len': '', 'handle_auto': '', 'handle_h': 'mm',
     'tray_clear': 'mm', 'comp_wall': 'mm', 'comp_div': 'mm', 'tray_floor': 'mm',
     'pocket_r': 'mm', 'scoop_r': 'mm', 'handle_t': 'mm', 'handle_len': 'mm',
     'tab_w': 'mm', 'tab_depth': 'mm', 'tab_thick': 'mm', 'tab_drop': 'mm',
     'label_h': 'mm', 'label_depth': 'mm',
     'lid_label': '', 'lid_bold': '', 'lid_underline': '', 'lid_text_h': 'mm', 'lid_x': 'mm', 'lid_y': 'mm', 'lid_rot': '', 'lid_depth': 'mm',
 }
-INT_KEYS = {'lid_label', 'lid_bold', 'lid_underline', 'fit_height', 'hw_count', 'make_latch', 'base_on', 'tray_on', 'handle_auto'}
+INT_KEYS = {'lid_label', 'lid_bold', 'lid_underline', 'fit_height', 'hw_count', 'make_latch', 'base_on', 'tray_on', 'handle_auto', 'tray_lip'}
 
 
 class TBError(Exception):
@@ -150,6 +154,47 @@ def hardware(S):
     return hw
 
 
+def tray_lip(S, Lf, Wf, h):
+    """Lip geometry for the tray, or None when lips are off."""
+    if not int(S['tray_lip']):
+        return None
+    i, lh = S['tray_lip_inset'], S['tray_lip_h']
+    if i <= 0 or lh <= 0:
+        return None
+    if Wf - 2 * i - 2 * S['comp_wall'] < 10:
+        raise TBError('Tray lip inset %.1f leaves the tray too narrow' % i)
+    if lh > h - 1:
+        raise TBError('Tray lip height %.1f must be at least 1 mm under the tray height %.1f' % (lh, h))
+    frac = min(max(S['tray_lip_len'], 5.0), 50.0) / 100.0
+    return {'inset': i, 'h': lh, 'len': frac * Lf}
+
+
+def lid_swing_check(S, g, tr, W):
+    """The lid swings about the hinge pin (on the seam, behind the box). Its lowest inner front edge is
+    R = yp_h + Wd/2 - wall from the pin, so every part of the tray above the seam must stay inside R."""
+    Rl = g['yp_h'] + S['size_y'] / 2 - S['wall']
+    seam = g['Hb']
+    def reach(y_front, z):            # distance from the pin to a tray point at y = -y_front, height z
+        return math.hypot(g['yp_h'] + y_front, max(z - seam, 0.0))
+    margin = 0.2
+    body = reach(tr['Wf'] / 2, tr['top'])
+    tr['swing_clear'] = round(Rl - body, 2)
+    lip = tr.get('lip')
+    if body > Rl - margin:
+        hb = max(tr['top'] - seam, 0.0)
+        need = (g['yp_h'] + S['size_y'] / 2 - S['wall'] - S['tray_clear']) - math.sqrt(max((Rl - margin) ** 2 - hb * hb, 0))
+        W.append('Opening lid hits the tray front wall by %.1f mm. %s' % (
+            body - (Rl - margin),
+            ('Set Tray lip inset to at least %.1f mm.' if lip else 'Turn on Tray lips with an inset of at least %.1f mm.') % need))
+    if lip:
+        # the lips are full width, so they keep only the tray-to-box clearance; they must stay near the seam
+        lr = reach(lip['W'] / 2, tr['z0'] + lip['h'])
+        if lr > Rl - S['tray_clear'] / 2:
+            W.append('Opening lid hits the tray lips: keep them under %.1f mm tall (lip top %.1f mm above the seam).'
+                     % (max(lip['h'] - (tr['z0'] + lip['h'] - seam) + math.sqrt(max(Rl * S['tray_clear'], 0)), 0),
+                        tr['z0'] + lip['h'] - seam))
+
+
 def section_geo(S, kind, z0, h, layout, W):
     """Pocket rectangles (mm) for the base compartments or the tray."""
     L, Wd, R, t = S['size_x'], S['size_y'], S['corner_R'], S['wall']
@@ -160,6 +205,10 @@ def section_geo(S, kind, z0, h, layout, W):
         ct = S['tray_clear']
         Lf, Wf, Rf = L - 2 * t - 2 * ct, Wd - 2 * t - 2 * ct, max(R - t - ct, 0.5)
         fl = S['tray_floor']
+        lip = tray_lip(S, Lf, Wf, h)
+        if lip:
+            lip['W'], lip['R'] = Wf, Rf          # lips keep the full footprint
+            Wf -= 2 * lip['inset']               # tray body: front/back walls set in
     cw, dv = S['comp_wall'], S['comp_div']
     xin0, Ain = -Lf / 2 + cw, Lf - 2 * cw
     yin1, Bin = Wf / 2 - cw, Wf - 2 * cw
@@ -193,7 +242,8 @@ def section_geo(S, kind, z0, h, layout, W):
         if txt and style == 'none':
             W.append('%s: label text needs a label style, skipped.' % tag)
     sec = {'kind': kind, 'name': name, 'z0': z0, 'h': h, 'top': z0 + h, 'Lf': Lf, 'Wf': Wf, 'Rf': Rf,
-           'floor': fl, 'full': full, 'pockets': pockets, 'Ain': Ain, 'Bin': Bin}
+           'floor': fl, 'full': full, 'pockets': pockets, 'Ain': Ain, 'Bin': Bin,
+           'lip': lip if kind == 'tray' else None}
     sec['ribs_v'], sec['ribs_h'] = divider_ribs(comps, xin0, Ain, yin1, Bin)
     return sec
 
@@ -336,6 +386,9 @@ def compute(S):
     g['units'] = centres
     g['yp_h'] = Wd / 2 + e + hw['hinge_off']
     g['yp_l'] = Wd / 2 + e + hw['pin_off']
+    for sec in g['sections']:
+        if sec['kind'] == 'tray':
+            lid_swing_check(S, g, sec, W)
 
     ox, oy = L + 2 * e, g['yp_h'] + g['yp_l'] + 2 * hw['kr']
     g['outer'] = (ox, oy, Hb + Hl)
@@ -367,6 +420,8 @@ def summary_text(S, g):
     for sec in g['sections']:
         if 'handle_top' in sec:
             lines.append('Handle: %.1f above tray, %.1f under lid' % (sec['handle_top'] - sec['top'], g['ceiling'] - sec['handle_top']))
+        if 'swing_clear' in sec:
+            lines.append('Lid swing clears the tray by %.1f mm' % sec['swing_clear'])
     lines.append('Bolts: %d x %sx%g | holes %.2f mm (thread-in)' % (3 * n, bolt_name(hw['d']), hw['span'], hw['hole']))
     for w in g['warn']:
         lines.append('! ' + w)
@@ -1063,6 +1118,38 @@ def text_height(S, txt, region_w, region_h, cap):
     return min(cap, region_h, (region_w - 2.0) / max(1, len(txt)) / 0.58)
 
 
+def _edges(body):
+    return [body.edges.item(i) for i in range(body.edges.count)]
+
+
+def fillet_lips(comp, body, z0, lh, xs, Wb, lip, warn):
+    """Round the tray lips: the vertical outer corner at each lip end (convex), then every inside joint
+    in one fillet: lip end to tray wall (vertical) and lip top to tray wall (the long horizontal joint,
+    running round the corner arc). Convex top edges stay sharp (user rule: tops are not rounded)."""
+    r = min(1.0, 0.4 * lip['inset'])
+    zl, zm = (z0 + lh) / 10.0, (z0 + lh / 2) / 10.0
+    xe, yo, yi = xs / 10.0, lip['W'] / 20.0, Wb / 20.0
+    tol = 0.02
+
+    def vertical_at(y):
+        return lambda e, m: abs(abs(m.x) - xe) < tol and abs(abs(m.y) - y) < tol and abs(m.z - zm) < tol
+
+    convex = crease_edges(body, _edges(body), convex_only=True, keep=vertical_at(yo))
+    if not try_fillet(comp, convex, r):
+        warn.append('Tray: lip end corner fillets failed, left sharp.')
+    inner_v = crease_edges(body, _edges(body), convex_only=False, concave_only=True, keep=vertical_at(yi))
+    inner_h = crease_edges(body, _edges(body), convex_only=False, concave_only=True,
+                           keep=lambda e, m: abs(m.z - zl) < tol)
+    if try_fillet(comp, inner_v + inner_h, r):
+        return
+    ok_v = try_fillet(comp, inner_v, r)
+    inner_h = crease_edges(body, _edges(body), convex_only=False, concave_only=True,
+                           keep=lambda e, m: abs(m.z - zl) < tol)
+    ok_h = try_fillet(comp, inner_h, r)
+    if not (ok_v and ok_h):
+        warn.append('Tray: some lip-to-wall fillets failed, left square.')
+
+
 def build_section(comp, S, g, sec, base_body, warn):
     """Base compartments (fused into base_body) or the removable tray (own body)."""
     Lf, Wf, Rf = sec['Lf'], sec['Wf'], sec['Rf']
@@ -1074,6 +1161,31 @@ def build_section(comp, S, g, sec, base_body, warn):
         done(sk)
         blk = extrude(comp, sk, sk.profiles.item(0), h, OP_JOIN, (0, 0, 1), base_body, start=z0)
         body = base_body
+    elif sec.get('lip'):
+        # X1/P1-style lips: full-footprint base for the lip height, the middle of the front/back cut back
+        # to the body line, then the set-in body on top. All three sketches on XY with offset starts.
+        lip = sec['lip']
+        lh = lip['h']
+        Pen(sk, xy_map(0)).rrect(0, 0, Lf, lip['W'], lip['R'])
+        done(sk)
+        base = extrude(comp, sk, sk.profiles.item(0), lh, OP_NEW, (0, 0, 1), start=z0)
+        body = base.bodies.item(0)
+        body.name = 'Tray'
+        xs = Lf / 2 - lip['len']
+        if xs > 0.5:
+            skc = new_sketch(comp, XY, 'tray lip relief')
+            pc = Pen(skc, xy_map(0))
+            yo = lip['W'] / 2 + 1.0
+            pc.poly([(-xs, Wf / 2), (xs, Wf / 2), (xs, yo), (-xs, yo)])
+            pc.poly([(-xs, -yo), (xs, -yo), (xs, -Wf / 2), (-xs, -Wf / 2)])
+            done(skc)
+            extrude(comp, skc, all_profiles(skc), lh, OP_CUT, (0, 0, 1), body, start=z0)
+        skb = new_sketch(comp, XY, 'Tray body')
+        Pen(skb, xy_map(0)).rrect(0, 0, Lf, Wf, min(Rf, Wf / 2 - 0.5))
+        done(skb)
+        blk = extrude(comp, skb, skb.profiles.item(0), h - lh, OP_JOIN, (0, 0, 1), body, start=z0 + lh)
+        if xs > 0.5:
+            fillet_lips(comp, body, z0, lh, xs, Wf, lip, warn)
     else:
         Pen(sk, xy_map(0)).rrect(0, 0, Lf, Wf, Rf)
         done(sk)
@@ -1502,6 +1614,14 @@ TIPS = {
     'base_on': ('Base compartments', 'Pockets built into the base itself (not removable). The tray rests on top of them.'),
     'base_h': ('Base compartment height', 'Height of the built-in dividers above the base floor.'),
     'tray_on': ('Removable tray', 'One lift-out tray sitting on top of the base compartments.'),
+    'tray_lip': ('Tray lips', 'X1/P1 style: the tray\'s front and back walls are set in so the lid clears them as '
+                 'it swings open, and short full-width lips at the bottom of each end keep the tray located in '
+                 'the box. The Fit box shows how much the lid clears the tray by.'),
+    'tray_lip_inset': ('Lip inset', 'How far the tray\'s front and back walls are set in from the lips. '
+                       'If the lid would still hit the tray, the Fit box tells you the inset needed.'),
+    'tray_lip_h': ('Lip height', 'Height of the lips from the bottom of the tray. Keep them under the seam.'),
+    'tray_lip_len': ('Lip length (% each end)', 'How far each lip runs in from its end of the tray, as a '
+                     'percentage of the tray length. 20 = the outer 20% at each end, like the X1/P1 toolbox.'),
     'handle_auto': ('Extend handle to lid', 'Handle stops just under the lid so a closed lid holds the tray down.'),
     'tab_w': ('Tab width', 'Width of Tab / Offset tab labels. 0 = full compartment width. Angled tabs are always full width.'),
     'tab_drop': ('Offset tab drop', 'How far an Offset tab sits below the top of the compartment. Its letters are '
@@ -1670,6 +1790,10 @@ def build_dialog(inputs, S):
     _add_value(tc, 'base_h', 'Base compartment height', S['base_h'])
     _check(tc, 'tray_on', 'Removable tray', S['tray_on'])
     _add_value(tc, 'tray_h', 'Tray height', S['tray_h'])
+    _check(tc, 'tray_lip', 'Tray lips (lid clearance)', S['tray_lip'])
+    _add_value(tc, 'tray_lip_inset', 'Lip inset', S['tray_lip_inset'])
+    _add_value(tc, 'tray_lip_h', 'Lip height', S['tray_lip_h'])
+    _tip(tc.addFloatSpinnerCommandInput('tray_lip_len', 'Lip length (% each end)', '', 5, 50, 1, S['tray_lip_len']), 'tray_lip_len')
     dd = tc.addDropDownCommandInput('handle', 'Tray handle', adsk.core.DropDownStyles.TextListDropDownStyle)
     for k in HANDLE_STYLES:
         dd.listItems.add(HANDLE_NAMES[k], k == S['handle'])
@@ -1768,7 +1892,8 @@ def editor_state(S):
     secs = []
     for key, name, on, Lf, Wf, full in (
             ('base', 'Base', S['base_on'], L - 2 * t, Wd - 2 * t, S['base_h']),
-            ('tray', 'Tray', S['tray_on'], L - 2 * t - 2 * ct, Wd - 2 * t - 2 * ct, S['tray_h'] - S['tray_floor'])):
+            ('tray', 'Tray', S['tray_on'], L - 2 * t - 2 * ct,
+             Wd - 2 * t - 2 * ct - (2 * S['tray_lip_inset'] if int(S['tray_lip']) else 0), S['tray_h'] - S['tray_floor'])):
         secs.append({'key': key, 'name': name, 'on': bool(on), 'L': Lf - 2 * cw, 'W': Wf - 2 * cw,
                      'full': full, 'div': S['comp_div'], 'layout': S[key + '_layout']})
     return {'sections': secs, 'tabDepth': S['tab_depth'], 'tabW': S['tab_w'], 'tabAlign': S['tab_align']}
@@ -1820,6 +1945,9 @@ def refresh_dialog(inputs, push=True):
     v('base_h').isVisible = v('base_on').value
     centre = v('handle').selectedItem.name == HANDLE_NAMES['center']
     v('tray_h').isVisible = tray
+    v('tray_lip').isVisible = tray
+    for k in ('tray_lip_inset', 'tray_lip_h', 'tray_lip_len'):
+        v(k).isVisible = tray and v('tray_lip').value
     v('handle').isVisible = tray
     v('handle_auto').isVisible = tray and centre
     v('handle_h').isVisible = tray and centre and not v('handle_auto').value
