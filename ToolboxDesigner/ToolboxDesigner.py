@@ -1,5 +1,6 @@
 # ToolboxDesigner - parametric hinged toolbox with built-in base compartments + one removable tray
 # for Fusion 360. Hinge/latch layout follows the X1/P1 Toolbox reference; hardware = bolt size + length.
+# Parametric Storage Box (c) 2026 Hyperion-inc90 - CC BY-NC-SA 4.0, see LICENSE
 #
 # Coordinates (assembly): X = length, Y = width (front/latch = -Y, back/hinge = +Y), Z up.
 # Base floor at z=0, seam at z=Hb, lid shown closed. All settings are in mm.
@@ -12,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.8.3'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.8.4'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start

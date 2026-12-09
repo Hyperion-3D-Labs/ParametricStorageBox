@@ -59,4 +59,10 @@ Use 3 bolts per hinge/latch pair, of the size and length set in the dialog.
 
 ## Credits
 
-The hinge, latch and rim layout follows the *X1/P1 Toolbox* model on MakerWorld (M3 × 30 hardware). Check that model's licence before redistributing anything derived from it.
+- **Gridfinity** by Zack Freedman (MIT): the inspiration for the compartment, label-tab and scoop ideas. No Gridfinity geometry or dimensions are used.
+- **FusionGridfinityGenerator** by Le0Michine (CC BY-NC-SA 4.0): the inspiration for merging compartments in a layout editor. No code or models were copied; this add-in is written from scratch.
+- The hinge, latch and rim layout follows the *X1/P1 Toolbox* model on MakerWorld (M3 × 30 hardware). Check that model's licence before redistributing anything derived from it.
+
+## License
+
+[CC BY-NC-SA 4.0](LICENSE): free to use, share and adapt with credit, for non-commercial purposes; adaptations must use the same licence.
