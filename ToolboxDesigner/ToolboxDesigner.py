@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.8.4'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.8.5'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -386,6 +386,30 @@ def latch_slot_points(S, hw):
     return {'s': s, 'rb': rb, 'ro': ro, 'ri': ri, 'I': (u, v), 'a_end': a_end, 'a_I': a_I}
 
 
+def knuckle_outline(S, g, side, zc, flat_top):
+    """Knuckle side profile in the shell's floor-down frame (y, z): boss circle + support polygon.
+    The support's underside is a 45 deg line tangent to the outer-lower side of the boss, so nothing
+    under the boss overhangs as printed (base and lid are both printed floor-down).
+    flat_top: the top runs level from the wall to the top of the boss (latch knuckles); otherwise it
+    stops at the bolt axis (hinge, which sits on the seam)."""
+    kr = g['hw']['kr']
+    yp = g['yp_h'] if side > 0 else g['yp_l']
+    yw = S['size_y'] / 2 - min(0.6, S['wall'] / 2)      # just inside the outer wall face
+    s = math.sqrt(0.5)
+    yt, zt = yp + kr * s, zc - kr * s                    # 45 deg tangent point
+    zfoot = zt - (yt - yw)                               # where the 45 deg line meets the wall
+    ztop = zc + kr if flat_top else zc
+    pts = [(yw, ztop)]
+    if zfoot >= 0:
+        pts.append((yw, zfoot))
+    else:                                                # tiny box: the line reaches the bed first
+        pts += [(yw, 0.0), (yt - zt, 0.0)]
+    pts += [(yt, zt), (yp, zc)]
+    if ztop > zc:
+        pts.append((yp, ztop))
+    return (side * yp, zc, kr), [(side * y, z) for y, z in pts]
+
+
 # ----------------------------------------------------------------------------------------------
 # Fusion helpers
 # ----------------------------------------------------------------------------------------------
@@ -706,19 +730,11 @@ def pick_profile_by_curve(sk, curve):
 
 
 def knuckle_profile(sk, g, S, side, zc, flat_top):
-    """Knuckle = boss circle + 45 deg support down to the wall. flat_top: the top runs level from the
-    wall to the top of the boss (front knuckles); otherwise it stops at the bolt axis (hinge, which
-    sits on the seam)."""
-    hw = g['hw']
-    kr = hw['kr']
-    yp = g['yp_h'] if side > 0 else g['yp_l']
-    yw = S['size_y'] / 2 - min(0.6, S['wall'] / 2)
+    """Knuckle = boss circle + support whose underside is a 45 deg tangent to the boss (no overhang)."""
+    (yc, zc_, r), pts = knuckle_outline(S, g, side, zc, flat_top)
     p = Pen(sk, yz_map())
-    p.circle(side * yp, zc, kr)
-    ztop = zc + kr if flat_top else zc
-    zjoin = zc - kr + 0.6
-    zlow = max(zjoin - (yp - yw), S['chamfer'] + 0.5)
-    p.poly([(side * yw, zlow), (side * yp, zjoin), (side * yp, ztop), (side * yw, ztop)])
+    p.circle(yc, zc_, r)
+    p.poly(pts)
 
 
 def teardrop(pen, y, z, r):

@@ -205,15 +205,8 @@ def to_assembly(geom, g):
 
 
 def knuckle(S, g, side, zc, flat_top):
-    hw = g['hw']
-    kr = hw['kr']
-    yp = g['yp_h'] if side > 0 else g['yp_l']
-    yw = S['size_y'] / 2 - min(0.6, S['wall'] / 2)
-    ztop = zc + kr if flat_top else zc
-    zjoin = zc - kr + 0.6
-    zlow = max(zjoin - (yp - yw), S['chamfer'] + 0.5)
-    sup = Polygon([(side * yw, zlow), (side * yp, zjoin), (side * yp, ztop), (side * yw, ztop)])
-    return unary_union([circ(side * yp, zc, kr), sup])
+    (yc, zc_, r), pts = T.knuckle_outline(S, g, side, zc, flat_top)
+    return unary_union([circ(yc, zc_, r), Polygon(pts)])
 
 
 def mirror_y(geom):
