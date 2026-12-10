@@ -134,15 +134,15 @@ class Fig:
         self.line(p, q, '#555', 0.8)
         self.text(q[0], q[1], label, anchor=anchor, dx=4 if anchor == 'start' else -4, dy=4)
 
-    def save(self, name, title):
+    def save(self, name, title, note='default settings'):
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
                '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
                'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="%s"/></marker></defs>'
                '<rect width="100%%" height="100%%" fill="#ffffff"/>'
                '<text x="12" y="20" font-family="%s" font-size="13" font-weight="600" fill="#222">%s</text>'
                '<text x="%d" y="%d" font-family="%s" font-size="11" fill="#7a8590" text-anchor="end">true scale · '
-               'default settings · grid 1 mm</text>%s%s</svg>'
-               % (self.w, self.h, self.w, self.h, ACC, FONT, escape(title), self.w - 10, self.h - 8, FONT,
+               '%s · grid 1 mm</text>%s%s</svg>'
+               % (self.w, self.h, self.w, self.h, ACC, FONT, escape(title), self.w - 10, self.h - 8, FONT, escape(note),
                   self.grid(), ''.join(self.items)))
         os.makedirs(OUT, exist_ok=True)
         with open(os.path.join(OUT, name), 'w', encoding='utf-8') as fh:
@@ -252,6 +252,10 @@ def pockets_yz(sec, S, x=0.0):
                                  box(pk['y0'], top - pk['depth'] + rs, pk['y1'], top + 1)])
             cut.append(r)
     out = blk.difference(unary_union(cut)) if cut else blk
+    if sec.get('head'):                       # base head room: outer walls carry on up
+        cw = S['comp_wall']
+        out = unary_union([out, box(yc - Wf / 2, top, yc - Wf / 2 + cw, top + sec['head']),
+                           box(yc + Wf / 2 - cw, top, yc + Wf / 2, top + sec['head'])])
     lip = sec.get('lip')
     if lip and abs(x) >= sec['Lf'] / 2 - lip['len']:
         lw = lip['W'] / 2
@@ -295,7 +299,7 @@ def fig_box(S, g):
     f.save('box.svg', 'Box size — top view (lid in blue, base/rim in grey, latches yellow)')
 
 
-def fig_height(S, g, xcut=-15.0):
+def fig_height(S, g, xcut=-15.0, note=None):
     Wd, t, f_ = S['size_y'], S['wall'], S['floor']
     base = shell_yz(S, g, 'base')
     lid = to_assembly(shell_yz(S, g, 'lid'), g)
@@ -317,20 +321,28 @@ def fig_height(S, g, xcut=-15.0):
     spans = [(0, f_, 'Floor %g' % f_)]
     z = f_
     if 'base' in sec:
-        spans.append((z, z + sec['base']['h'], 'Base compartments %g' % sec['base']['h'])); z += sec['base']['h']
+        b_ = sec['base']
+        if b_['h'] > 0:
+            spans.append((z, z + b_['h'], 'Base ribs %g' % b_['h'])); z += b_['h']
+        if b_.get('head'):
+            spans.append((z, z + b_['head'], 'Base head room %g' % b_['head'])); z += b_['head']
     if 'tray' in sec:
         tr = sec['tray']
-        spans.append((z, z + tr['h'], 'Tray %g' % tr['h'])); z += tr['h']
+        spans.append((z, z + tr['h'], 'Tray ribs %g' % tr['h'])); z += tr['h']
+        spans.append((z, g['ceiling'], 'Tray head room %.1f' % (g['ceiling'] - z)))
         if 'handle_top' in tr:
-            spans.append((z, tr['handle_top'], 'Handle %.1f' % (tr['handle_top'] - z))); z = tr['handle_top']
-    spans.append((z, g['ceiling'], 'Headroom %.1f' % (g['ceiling'] - z)))
+            fg.leader((tr['handle_pos'], tr['handle_top'] - 1), (Wd / 2 + 4, tr['handle_top'] + 6),
+                      'handle (%s)' % ('full height' if S['handle_ext'] == 'full' else 'half head room'))
+    else:
+        spans.append((z, g['ceiling'], 'Space %.1f' % (g['ceiling'] - z)))
     spans.append((g['ceiling'], g['H'], 'Lid top %g' % f_))
     x1 = Wd / 2 + 10
     fg.stack(x1, spans)
     x2 = x1 + 175 / fg.k
-    fg.stack(x2, [(0, g['Hb'], 'Base %.1f' % g['Hb']), (g['Hb'], g['H'], 'Lid %.1f' % g['Hl'])])
+    fg.stack(x2, [(0, g['Hb'], 'Hinge %.1f' % g['Hb']), (g['Hb'], g['H'], 'Lid %.1f' % g['Hl'])])
     fg.stack(x2 + 78 / fg.k, [(0, g['H'], 'Height %.1f' % g['H'])])
-    fg.save('height.svg', 'Height — section through the closed box (cut %g mm left of centre)' % -xcut)
+    fg.save('height.svg', 'Height — section through the closed box (cut %g mm left of centre)' % -xcut,
+            note if note else 'default settings')
 
 
 def fig_rim(S, g, seal, name, title):
@@ -589,7 +601,8 @@ def main():
                                    {'r': [0, .5, 1, 1], 's': 'offset', 't': 'SPARES', 'd': None}])
     g = T.compute(S)
     fig_box(S, g)
-    fig_height(S, g)
+    Sh = dict(S, base_head=6.0, hinge_h=S['hinge_h'] + 6.0)      # show the head room feature
+    fig_height(Sh, T.compute(Sh), note='defaults + 6 mm base head room')
     fig_rim(S, g, 'tongue', 'rim_tongue.svg', 'Rim — tongue & groove (default)')
     fig_rim(S, g, 'gasket', 'rim_gasket.svg', 'Rim — TPU gasket')
     fig_rim(S, g, 'none', 'rim_none.svg', 'Rim — no seal')

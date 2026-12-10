@@ -82,7 +82,7 @@ dimension here is free, in mm.</div>
 the base/lid split, bolt count, and anything that will not fit.</p>
 <p><b>Build preview once</b> (on every tab) builds the model so you can look at it. Nothing redraws while you edit;
 the preview disappears on your next change. <b>OK</b> builds for real and replaces the previous toolbox in the design.
-The Layout tab also has <b>Preview base only</b> and <b>Preview tray only</b>, which build just that part so you can check a layout quickly.</p>
+On the Layout tab the row reads <b>Build preview once: Complete | Base only | Tray only</b>; the last two build just that part so you can check a layout quickly.</p>
 
 <div class="fig"><svg viewBox="0 0 680 230">
   <!-- exploded side view -->
@@ -114,19 +114,23 @@ body: the rim, hinges and latches stick out beyond them, and the Fit box shows t
 add about 18 mm to this for M3 (more for bigger bolts). Keep the overall Depth under 256 mm to fit a P1S/X1 plate; the Fit box warns you.</td></tr>
 <tr><td>Height (Z, closed)</td><td>Outside height of the closed box, from the base floor to the lid top. Greyed out while
 “Height generated automatically from contents” is ticked (see below).</td></tr>
-<tr><td>Lid : Base ratio</td><td>Lid height relative to base height: 1 = equal halves, 0.5 = lid half as tall as the base. The base is never made shallower than the base compartments.</td></tr>
 <tr><td>Corner radius, External wall thickness, Floor / lid top thickness</td><td>Outside corner rounding, side-wall thickness, and the thickness of the base floor and lid top.</td></tr>
 </table>
 
 <!-- ================================================================== -->
 <h2 id="height">Height &amp; “Height generated automatically from contents”</h2>
-<p>The inside of the closed box has to hold the base compartments, the tray, the tray handle, and a bit of headroom.
-<b>Height generated automatically from contents</b> does that sum for you, so the box comes out exactly tall enough. Untick it to type your own
-Height; if the contents will not fit, the Fit box shows an error and the minimum Height you need.</p>
-<div class="fig"><img src="figures/height.svg" alt="height"><div class="cap">Automatic height = floor + base compartment height + tray height + handle space + headroom + lid top.
-With no tray, the tray, handle and headroom terms are 0 (Headroom is greyed out until you add a tray). With no base compartments, the tray sits on the floor.</div></div>
-<div class="tip">With “Extend handle to lid” ticked, the handle is cut to stop 0.5 mm under the closed lid, so shutting the lid
-holds the tray down and it can't rattle.</div>
+<p>The box is a stack of heights, from the bottom up: <b>floor</b> + <b>base rib height</b> + <b>base head room</b> +
+<b>tray rib height</b> + <b>tray head room</b> + <b>lid top</b>. <b>Height generated automatically from contents</b> adds
+them up for you, so the box comes out exactly tall enough.</p>
+<p>Untick it to type your own Height. If the stack adds up to less than your Height, the Fit box warns you to check your
+measurements or switch back to automatic, listing each term; the extra space goes above the tray. If it adds up to more,
+it's an error, because the contents won't fit.</p>
+<p>Where the base meets the lid is set by <b>Hinge height</b> (Hinge / Latch tab), not by the stack. It has to be at least as
+high as the base ribs (plus the base head room when there is a tray), and leave the lid tall enough for the hinges and latches
+(16 mm for M3). With automatic height on, Height grows if it needs to, to keep the lid that tall.</p>
+<div class="fig"><img src="figures/height.svg" alt="height"><div class="cap">True scale, default settings plus 6 mm of base head room (and Hinge height raised 6 mm to suit). The base's outer walls carry on up through the head room, so the tray sits on them with a gap above the ribs.</div></div>
+<div class="tip">With <i>Extend handle</i> set to <b>Full height</b>, the handle stops 0.5 mm under the closed lid, so shutting the lid
+holds the tray down and it can't rattle. <b>Half tray head room</b> stops it halfway up the head room.</div>
 
 <!-- ================================================================== -->
 <h2 id="rim">Rim / seal</h2>
@@ -166,6 +170,7 @@ the hinge, the latch pivot, and the catch the latch hooks onto.</p>
 <table>
 <tr><th>Setting</th><th>What it does</th></tr>
 <tr><td>Hinge/Latch count</td><td>How many hinges along the back; the front gets the same number of latches. 0 = automatic (2 for boxes under 260 mm wide, otherwise 3).</td></tr>
+<tr><td>Hinge height</td><td>Height of the hinge pin above the bottom of the base. This is the seam where the base meets the lid, so it sets how tall each half is. See <a href="#height">Height</a> for its limits.</td></tr>
 <tr><td>Inset from ends</td><td>Distance from each end of the box to the outer hinge/latch (see Box size, top view).</td></tr>
 <tr><td>Bolt</td><td>M2.5, M3, M4 or M5. Sets the hole size (0.9 × d) and the knuckle size.</td></tr>
 <tr><td>Bolt length</td><td>Each hinge/latch is exactly this long, so a bolt of this length passes right through. Too short and there's no room for the lid knuckle; the add-in rejects it.</td></tr>
@@ -186,13 +191,17 @@ when printed: up for the base, and up for the lid once it's flipped onto its top
 
 <!-- ================================================================== -->
 <h2 id="compartments">Compartments</h2>
-<p>There are two layers, and you can turn each one on or off:</p>
+<p>There are two layers. The base compartment is always there; the tray is optional.</p>
 <table>
-<tr><th>Layer</th><th>What it is</th></tr>
-<tr><td>Base compartments</td><td>Built into the base and printed as one piece with it. You set their height; their dividers rise from the base floor.
-A thin ledge (<i>Outer wall / tray ledge</i>) runs round the edge for the tray to sit on.</td></tr>
-<tr><td>Removable tray</td><td>One lift-out tray that sits on the base compartments, or on the floor if there are none. Optional handle:
-<b>Center</b> (a solid grip plate with a rounded top and rounded edges, blended into the floor and dividers; see “Where the handle goes” below) or <b>Notches</b> (finger cut-outs in both ends).</td></tr>
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td colspan="2"><b>Base compartment</b>, built into the base and printed as one piece with it.</td></tr>
+<tr><td>Base rib height</td><td>Height of the base dividers (ribs) above the floor. 0 = no ribs. A thin wall (<i>Outer wall / tray ledge</i>) lines the edge.</td></tr>
+<tr><td>Base head room (optional)</td><td>Space between the top of the ribs and the bottom of the tray. The outer wall carries on up through it, so the tray sits on the wall with a gap above the ribs; where a rib meets that taller wall the inside corner is rounded. Without a tray it is just open space.</td></tr>
+<tr><td colspan="2"><b>Tray compartment</b> (tick to add one lift-out tray)</td></tr>
+<tr><td>Tray rib height</td><td>Height of the tray from its bottom to the top of its walls and dividers, floor included.</td></tr>
+<tr><td>Tray head room</td><td>Space between the top of the tray and the inside of the lid.</td></tr>
+<tr><td>Tray handle</td><td><b>None</b>, <b>Center</b> (a solid grip plate with a rounded top and rounded edges, blended into the floor and dividers; see “Where the handle goes” below) or <b>Notches</b> (finger cut-outs in both ends).</td></tr>
+<tr><td>Extend handle</td><td>How far the Center handle rises into the tray head room: <b>Half tray head room</b> or <b>Full height</b> (just under the lid).</td></tr>
 </table>
 
 <h3>Where the handle goes</h3>
@@ -217,8 +226,8 @@ shallower boxes need more inset: the overlap grows roughly as (tray height above
 
 <h2 id="layout">Layout editor</h2>
 <p>The <b>Layout</b> tab holds the editor. Pick <b>Base</b> or <b>Tray</b> at the top. Each one starts as a single compartment.
-Under the editor are the <a href="#labels">label settings</a> shared by every compartment, and the tab's
-<b>Preview base only</b> / <b>Preview tray only</b> buttons build just that part.</p>
+Under the editor are the <a href="#labels">label settings</a> shared by every compartment. The top row,
+<b>Build preview once: Complete | Base only | Tray only</b>, builds the whole box or just the base or tray.</p>
 <div class="fig"><svg viewBox="0 0 680 140">
   <rect class="comp" x="20" y="30" width="150" height="90" rx="6"/>
   <text class="t" x="95" y="20" text-anchor="middle">start: one compartment</text>
@@ -250,7 +259,7 @@ back wall of a compartment (the back is on the right).</p>
 <div class="fig"><img src="figures/labels.svg" alt="labels"></div>
 <table>
 <tr><th>Label settings (Layout tab, under the editor)</th><th>What it does</th></tr>
-<tr><td>Tab position / Tab width</td><td>Width of the tab (0 = the full compartment width) and whether it sits left, center or right.</td></tr>
+<tr><td>Tab position / Tab width</td><td>Width of the tab (0 = the full compartment width) and whether it sits Left, Center or Right.</td></tr>
 <tr><td>Tab depth / thickness</td><td>How far the tab reaches forward off the back wall, and the thickness of its flat top. Tabs shrink to fit shallow or short compartments; below 5 mm they are skipped, with a note.</td></tr>
 <tr><td>Offset tab drop</td><td>How far the tab sits below the top (1 mm). The letters are raised by the same amount, so they always finish flush.</td></tr>
 <tr><td>Floor label depth</td><td>How deep Floor letters are cut (0.6 mm = 3 layers at 0.2 mm).</td></tr>
