@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.9.3'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.9.4'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -152,7 +152,9 @@ def hardware(S):
         'dz': round(3.5 * k, 3),           # latch pins from seam
         'kw': max(3.0, round(4.0 * k, 2)), # outer knuckle width
         'gap': 0.2,
-        'hole': round(0.9 * d, 2),         # thread-forming everywhere
+        # bolt clearance holes, scaled from the X1/P1 reference (M3: hinge 3.5, latch 3.3)
+        'hole': round(3.5 / 3.0 * d, 2),   # hinge line
+        'hole_l': round(3.3 / 3.0 * d, 2), # latch pivots (box knuckles and the latch itself)
     }
     hw['mid'] = hw['span'] - 2 * hw['kw'] - 2 * hw['gap']
     return hw
@@ -459,7 +461,8 @@ def summary_text(S, g):
             lines.append('Handle: %.1f above tray, %.1f under lid' % (sec['handle_top'] - sec['top'], g['ceiling'] - sec['handle_top']))
         if 'swing_clear' in sec:
             lines.append('Lid swing clears the tray by %.1f mm' % sec['swing_clear'])
-    lines.append('Bolts: %d x %sx%g | holes %.2f mm (thread-in)' % (3 * n, bolt_name(hw['d']), hw['span'], hw['hole']))
+    lines.append('Bolts: %d x %sx%g | holes: hinge %.2f, latch %.2f mm' % (3 * n, bolt_name(hw['d']), hw['span'],
+                                                                         hw['hole'], hw['hole_l']))
     for w in g['warn']:
         lines.append('! ' + w)
     return '\n'.join(lines)
@@ -961,7 +964,7 @@ def build_shell(comp, S, g, role):
     skb = new_sketch(comp, comp.yZConstructionPlane, 'bolt holes')
     pb = Pen(skb, yz_map())
     teardrop(pb, g['yp_h'], H, hw['hole'] / 2)
-    teardrop(pb, -g['yp_l'], H - dz, hw['hole'] / 2)
+    teardrop(pb, -g['yp_l'], H - dz, hw['hole_l'] / 2)
     done(skb)
     extrude(comp, skb, all_profiles(skb), L + 2 * e + 2, OP_CUT, (1, 0, 0), body, start=-(L / 2 + e + 1))
 
@@ -1093,7 +1096,7 @@ def build_latch(comp, S, g):
     am = (a + sp['a_I']) / 2
     q.arc(-ri * math.sin(am), ri * math.cos(am), Iu, Iv)
     q.arc(rb, s, 0, ro, close=True)
-    q.circle(0, 0, hw['hole'] / 2)
+    q.circle(0, 0, hw['hole_l'] / 2)
     done(sk2)
     extrude(comp, sk2, all_profiles(sk2), wl + 1, OP_CUT, (1, 0, 0), body, start=x0 - 0.5)
 
@@ -1286,8 +1289,10 @@ def build_section(comp, S, g, sec, base_body, warn):
         minhalf = min(min(p['x1'] - p['x0'], p['y1'] - p['y0']) for p in pks) / 2
         rs = max(0.0, min(S['scoop_r'], dep - 0.5, minhalf - 0.3))
         rp = min(max(S['pocket_r'], rs), minhalf - 0.05)
-        skp = new_sketch(comp, top_face, 'pockets %g' % dep)
-        pp = Pen(skp, xy_map(top))
+        # XY plane + offset start, not the top face: a face sketch projects the face's outline, and with base
+        # head room that outline lies exactly on the pockets' outer edges, so the dividers became profiles too
+        skp = new_sketch(comp, XY, 'pockets %g' % dep)
+        pp = Pen(skp, xy_map(0))
         firsts = []
         for p in pks:
             n0 = len(pp.curves)
@@ -1300,7 +1305,7 @@ def build_section(comp, S, g, sec, base_body, warn):
         plan.append((dep, rs, coll(profs), skp))
     rs_used = {}
     for dep, rs, profs, skp in plan:
-        cut = extrude(comp, skp, profs, dep, OP_CUT, (0, 0, -1), body)
+        cut = extrude(comp, skp, profs, dep, OP_CUT, (0, 0, -1), body, start=top)
         rs_used[dep] = rs
         if rs >= 0.3:
             edges = []
@@ -1527,10 +1532,12 @@ def add_revolute(top, occ_fixed, body_fixed, occ_moving, axis_yz, xr, name, prob
     lim = j.jointMotion.rotationLimits
     lim.isMinimumValueEnabled = True
     lim.isMaximumValueEnabled = True
+    # Fusion's positive rotation turns p0 the opposite way to the right-hand rule used for p1
+    # (checked in 1.9.3: with the direct reading the lid opened downward and the latches inward)
     if opens(p0, p1):
-        lim.minimumValue, lim.maximumValue = 0.0, math.pi
-    else:
         lim.minimumValue, lim.maximumValue = -math.pi, 0.0
+    else:
+        lim.minimumValue, lim.maximumValue = 0.0, math.pi
     return j
 
 
@@ -2096,9 +2103,9 @@ def refresh_dialog(inputs, push=True):
             v('size_z').value = cm(g['H'])          # show the fitted height in the greyed field
             _state['syncing'] = False
         hw = g['hw']
-        v('hw_info').text = ('Holes %.2f mm (thread-in) | knuckle %.1f mm\n'
+        v('hw_info').text = ('Holes: hinge %.2f, latch %.2f mm | knuckle %.1f mm\n'
                              'Lid knuckle / latch width %.1f mm | %d bolts'
-                             % (hw['hole'], 2 * hw['kr'], hw['mid'], 3 * len(g['units'])))
+                             % (hw['hole'], hw['hole_l'], 2 * hw['kr'], hw['mid'], 3 * len(g['units'])))
     except Exception as ex:
         txt = 'ERROR: %s' % ex
     v('summary').text = txt
