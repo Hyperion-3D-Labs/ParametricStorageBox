@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.8.8'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.8.9'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -1483,13 +1483,16 @@ def add_slider(top, occ_fixed, occ_moving, name, travel_mm):
     raise TBError('could not set up a side-to-side slide')
 
 
-def build_all(S):
+def build_all(S, part=None):
+    """Build the whole toolbox, or only part='base' (shell + base compartments) / 'tray' for a quick preview."""
     _ops()
     app = adsk.core.Application.get()
     design = adsk.fusion.Design.cast(app.activeProduct)
     if not design:
         raise TBError('Open a Fusion design first.')
     g = compute(S)
+    if part == 'tray' and not any(s_['kind'] == 'tray' for s_ in g['sections']):
+        raise TBError('There is no tray to preview: tick Removable tray on the Compartments tab.')
     root = design.rootComponent
     for i in range(root.occurrences.count - 1, -1, -1):
         occ = root.occurrences.item(i)
@@ -1505,9 +1508,19 @@ def build_all(S):
         return occ
 
     warn = g['warn']      # builders append to this list
+    if part == 'tray':
+        for sec in g['sections']:
+            if sec['kind'] == 'tray':
+                build_section(sub('Tray').component, S, g, sec, None, warn)
+        return g
     base_occ = sub('Base')
     base = base_occ.component
     base_body = build_shell(base, S, g, 'base')
+    if part == 'base':
+        for sec in g['sections']:
+            if sec['kind'] == 'base':
+                build_section(base, S, g, sec, base_body, warn)
+        return g
     lid_occ = sub('Lid')
     lid_body = build_shell(lid_occ.component, S, g, 'lid')
     move_lid(lid_occ.component, [lid_body] + g.get('lid_extra', []), g)
@@ -1569,6 +1582,7 @@ def build_all(S):
 _handlers = []
 _state = {'S': None, 'inputs': None, 'preview': False}
 PREVIEW_BTNS = ('preview_once', 'preview_once2', 'preview_once3', 'preview_once4', 'preview_once5')
+PART_BTNS = {'preview_base': 'base', 'preview_tray': 'tray'}
 HELP_BTNS = ('help_btn', 'help_btn2', 'help_btn3', 'help_btn4', 'help_btn5')
 WIKI = os.path.join(HERE, 'wiki', 'index.html')
 
@@ -1620,6 +1634,10 @@ TIPS = {
     'base_on': ('Base compartments', 'Pockets built into the base itself (not removable). The tray rests on top of them.'),
     'base_h': ('Base compartment height', 'Height of the built-in dividers above the base floor.'),
     'tray_on': ('Removable tray', 'One lift-out tray sitting on top of the base compartments.'),
+    'preview_base': ('Preview base only', 'Builds just the base and its compartments, so you can check a layout '
+                     'without waiting for the lid, latches and tray. Nothing is kept until you press OK.'),
+    'preview_tray': ('Preview tray only', 'Builds just the removable tray, so you can check its layout quickly. '
+                     'Nothing is kept until you press OK.'),
     'tray_lip': ('Tray lips', 'X1/P1 style: the tray\'s front (latch-side) wall is set in so the lid clears it as '
                  'it swings open, and short full-width lips (3.4 mm tall, outer 20% at each end) keep the tray '
                  'located in the box. The back stays full width: on the hinge side the lid moves away from the tray.'),
@@ -1800,13 +1818,6 @@ def build_dialog(inputs, S):
         dd.listItems.add(HANDLE_NAMES[k], k == S['handle'])
     _check(tc, 'handle_auto', 'Extend handle to lid', S['handle_auto'])
     _add_value(tc, 'handle_h', 'Handle above tray', S['handle_h'])
-    lab = tc.addGroupCommandInput('grp_labels', 'Labels')
-    lab.isExpanded = False
-    lc = lab.children
-    _dropdown(lc, 'tab_align', 'Tab position', TAB_ALIGNS, S['tab_align'])
-    for k, nm in LABEL_VALUES:
-        _add_value(lc, k, nm, S[k])
-    _font_dropdown(lc, 'font', 'Font', S['font'])
     wl = tc.addGroupCommandInput('grp_walls', 'Walls / fillets')
     wl.isExpanded = False
     for k, nm in WALL_VALUES:
@@ -1817,6 +1828,8 @@ def build_dialog(inputs, S):
     # on the same tab break Fusion's dialog layout)
     tl = inputs.addTabCommandInput('tab_layout', 'Layout').children
     _top_buttons(tl, 4)
+    _tip(tl.addBoolValueInput('preview_base', 'Preview base only', False, '', False), 'preview_base')
+    _tip(tl.addBoolValueInput('preview_tray', 'Preview tray only', False, '', False), 'preview_tray')
     html = os.path.join(HERE, 'editor', 'editor.html').replace('\\', '/')
     editor_ok = True
     try:
@@ -1829,6 +1842,13 @@ def build_dialog(inputs, S):
     for key, nm in (('base_layout', 'Base layout (raw)'), ('tray_layout', 'Tray layout (raw)')):
         ci = tl.addStringValueInput(key, nm, S[key])
         ci.isVisible = not editor_ok
+    # label settings shared by every compartment (style + text are set per compartment in the editor);
+    # plain inputs, not a group, because groups next to the browser panel break the layout
+    tl.addTextBoxCommandInput('lbl_head', '', '<b>Label settings</b> (all compartments)', 1, True)
+    _dropdown(tl, 'tab_align', 'Tab position', TAB_ALIGNS, S['tab_align'])
+    for k, nm in LABEL_VALUES:
+        _add_value(tl, k, nm, S[k])
+    _font_dropdown(tl, 'font', 'Font', S['font'])
 
     # lid label: inputs + a drag-to-place preview (no collapsible groups on this tab, see above)
     tli = inputs.addTabCommandInput('tab_lid', 'Lid').children
@@ -2037,15 +2057,16 @@ class ChangedHandler(adsk.core.InputChangedEventHandler if HAVE_ADSK else object
         try:
             inputs = args.input.parentCommand.commandInputs
             iid = args.input.id
-            if iid in ('summary', 'summary2', 'hw_info', 'editor', 'lidview', 'lid_style_info'):
+            if iid in ('summary', 'summary2', 'hw_info', 'editor', 'lidview', 'lid_style_info', 'lbl_head'):
                 return
             if iid == 'lid_center':
                 inputs.itemById('lid_x').value = 0.0
                 inputs.itemById('lid_y').value = 0.0
                 refresh_dialog(inputs, push=False)
                 return
-            if iid in PREVIEW_BTNS:
+            if iid in PREVIEW_BTNS or iid in PART_BTNS:
                 _state['preview'] = True     # the executePreview that follows builds once
+                _state['part'] = PART_BTNS.get(iid)
                 return
             if iid in HELP_BTNS:
                 tab = {'help_btn': 'box', 'help_btn2': 'hinge', 'help_btn3': 'compartments', 'help_btn4': 'layout',
@@ -2075,7 +2096,7 @@ class PreviewHandler(adsk.core.CommandEventHandler if HAVE_ADSK else object):
             return
         _state['preview'] = False
         try:
-            build_all(read_dialog(args.command.commandInputs, _state['S']))
+            build_all(read_dialog(args.command.commandInputs, _state['S']), _state.pop('part', None))
             args.isValidResult = False
         except Exception as ex:
             try:

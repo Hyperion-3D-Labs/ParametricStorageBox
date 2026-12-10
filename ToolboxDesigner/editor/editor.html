@@ -45,7 +45,8 @@
       <input type="text" id="selW" class="num" title="Width (left to right) in mm. Moves the divider beside it.">
       <span>×</span>
       <input type="text" id="selD" class="num" title="Depth (back to front) in mm. Moves the divider beside it.">
-      <span style="color:#777">mm</span></div>
+      <span style="color:#777">mm</span>
+      <button id="applySize" title="Apply the typed width and depth">&#x23CE;</button></div>
     <div class="row"><span class="k">Split</span>
       <button id="splitV" title="Split side by side (vertical divider)">&#9707; Vertical</button>
       <button id="splitH" title="Split front/back (horizontal divider)">&#9636; Horizontal</button>
@@ -297,10 +298,10 @@ function movableEdge(c, ax) {
   if (c.r[lo] > EPS) return lo;
   return null;
 }
-function resizeSel(ax, el) {
+function resizeSel(ax, text) {
   const s = SEC[cur], c = s && s.comps[s.sel];
   if (!c) return;
-  const m = s.meta, want = parseFloat(el.value);
+  const m = s.meta, want = parseFloat(text);
   const back = msg => { s.err = msg; render(); };
   if (!(want > 0)) return back('Enter a size in mm.');
   const k = movableEdge(c, ax);
@@ -336,9 +337,25 @@ function resizeSel(ax, el) {
   }
   s.err = ''; render(); send();
 }
-$('selW').onchange = () => resizeSel(0, $('selW'));
-$('selD').onchange = () => resizeSel(1, $('selD'));
-['selW', 'selD'].forEach(id => $(id).addEventListener('keydown', ev => { if (ev.key === 'Enter') ev.target.blur(); }));
+// sizes apply only from the return-arrow button (or Enter inside the box), never on blur
+function applySizes() {
+  const s = SEC[cur], c = s && s.comps[s.sel];
+  if (!c) return;
+  const tw = $('selW').value, td = $('selD').value;      // read both before the first resize redraws them
+  s.err = '';
+  if (!$('selW').disabled && Math.abs(parseFloat(tw) - mm(c, s.meta)[0]) > 0.05) resizeSel(0, tw);
+  const c2 = s.comps[s.sel];
+  if (!s.err && !$('selD').disabled && Math.abs(parseFloat(td) - mm(c2, s.meta)[1]) > 0.05) resizeSel(1, td);
+}
+$('applySize').onclick = applySizes;
+// Enter must never reach Fusion (it would press OK and build the whole toolbox)
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault(); ev.stopPropagation();
+  const id = ev.target && ev.target.id;
+  if (id === 'selW' || id === 'selD') applySizes();
+  else if (id === 'depth') $('depth').onchange();
+}, true);
 window.addEventListener('resize', render);
 
 // ---------- Fusion bridge ----------
