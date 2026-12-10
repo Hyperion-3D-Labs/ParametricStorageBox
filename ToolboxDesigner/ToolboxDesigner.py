@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.9.2'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.9.3'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -1486,9 +1486,6 @@ def save_settings(design, S):
 # Top-level build
 # ----------------------------------------------------------------------------------------------
 
-JOINT_NOTES = []      # notes from the joint set-up, added to the build notes
-
-
 def find_bore_face(body, y, z, xlo, xhi):
     """Cylindrical bolt-hole face on the X-parallel axis through (y, z) mm, within x range (mm)."""
     for i in range(body.faces.count):
@@ -1507,7 +1504,9 @@ def find_bore_face(body, y, z, xlo, xhi):
 
 def add_revolute(top, occ_fixed, body_fixed, occ_moving, axis_yz, xr, name, probe, opens):
     """Revolute joint on a bolt-hole axis, limited to 0 (closed) .. 180 deg (open).
-    Fusion picks the axis direction, so nudge the joint and watch `probe` to learn which sign opens."""
+    Which sign opens is worked out from the joint's own axis (a positive turn is right-handed about its
+    primary axis); nothing is moved during the build. (Nudging the joint to test it does nothing inside a
+    running command, and forcing an update with doEvents froze Fusion.)"""
     face = find_bore_face(body_fixed, axis_yz[0], axis_yz[1], xr[0], xr[1])
     if face is None:
         raise TBError('bolt hole face not found')
@@ -1517,107 +1516,50 @@ def add_revolute(top, occ_fixed, body_fixed, occ_moving, axis_yz, xr, name, prob
     ji.setAsRevoluteJointMotion(adsk.fusion.JointDirections.ZAxisJointDirection)
     j = top.asBuiltJoints.add(ji)
     j.name = name
-    mo = j.jointMotion
     p0 = adsk.core.Point3D.create(cm(probe[0]), cm(probe[1]), cm(probe[2]))
-    sign, why_ = 0, ''
-    try:
-        mo.rotationValue = 0.35
-        adsk.doEvents()
-        p1 = p0.copy()
-        p1.transformBy(occ_moving.transform2 if hasattr(occ_moving, 'transform2') else occ_moving.transform)
-        mo.rotationValue = 0.0
-        if p1.distanceTo(p0) > 1e-5:
-            sign = 1 if opens(p0, p1) else -1
-        else:
-            why_ = 'nudge did not move the part'
-    except Exception as ex:
-        why_ = 'nudge failed: %s' % str(ex).strip().splitlines()[-1][:80]
-    if sign == 0:
-        # fall back to the joint's own axis: a positive turn is right-handed about its primary axis
-        try:
-            jg = j.geometry
-            v = jg.primaryAxisVector.crossProduct(jg.origin.vectorTo(p0))
-            if v.length > 1e-9:
-                v.scaleBy(0.01 / v.length)
-                p1 = p0.copy()
-                p1.translateBy(v)
-                sign = 1 if opens(p0, p1) else -1
-                JOINT_NOTES.append('%s: limits set from the joint axis (%s); check it opens the right way.' % (name, why_))
-        except Exception as ex:
-            why_ += '; axis read failed: %s' % str(ex).strip().splitlines()[-1][:60]
-    lim = mo.rotationLimits
+    jg = j.geometry
+    v = jg.primaryAxisVector.crossProduct(jg.origin.vectorTo(p0))     # where p0 goes for a small positive turn
+    if v.length < 1e-9:
+        raise TBError('joint axis passes through the test point; limits left at +/-180')
+    v.scaleBy(0.01 / v.length)
+    p1 = p0.copy()
+    p1.translateBy(v)
+    lim = j.jointMotion.rotationLimits
     lim.isMinimumValueEnabled = True
     lim.isMaximumValueEnabled = True
-    if sign > 0:
+    if opens(p0, p1):
         lim.minimumValue, lim.maximumValue = 0.0, math.pi
-    elif sign < 0:
-        lim.minimumValue, lim.maximumValue = -math.pi, 0.0
     else:
-        lim.minimumValue, lim.maximumValue = -math.pi, math.pi
-        raise TBError('could not tell which way opens (%s); limits left at +/-180' % why_)
+        lim.minimumValue, lim.maximumValue = -math.pi, 0.0
     return j
 
 
 def add_slider(top, occ_fixed, occ_moving, name, travel_mm):
     """Slider joint that moves only along X, from home (0) out to +X by travel_mm, never past home.
-    Fusion decides how a joint's axes are oriented, so try each axis, nudge, and keep the one that moves in X."""
+    For a point joint the X/Y/Z directions follow the joint geometry's secondary/third/primary axes;
+    keep the one that lies along model X and set the limits from its sign. Nothing is moved during the build."""
     comp = occ_fixed.component
     JD = adsk.fusion.JointDirections
-    seen = []
-    for direction in (JD.XAxisJointDirection, JD.YAxisJointDirection, JD.ZAxisJointDirection):
-        geo = adsk.fusion.JointGeometry.createByPoint(comp.originConstructionPoint.createForAssemblyContext(occ_fixed))
+    geo = adsk.fusion.JointGeometry.createByPoint(comp.originConstructionPoint.createForAssemblyContext(occ_fixed))
+    for direction, pick in ((JD.XAxisJointDirection, 'secondaryAxisVector'),
+                            (JD.YAxisJointDirection, 'thirdAxisVector'),
+                            (JD.ZAxisJointDirection, 'primaryAxisVector')):
         ji = top.asBuiltJoints.createInput(occ_fixed, occ_moving, geo)
         ji.setAsSliderJointMotion(direction)
         j = top.asBuiltJoints.add(ji)
-        mo = j.jointMotion
-        try:
-            mo.slideValue = 1.0                                   # 10 mm
-            adsk.doEvents()
-            tm = occ_moving.transform2 if hasattr(occ_moving, 'transform2') else occ_moving.transform
-            t = tm.translation
-            mo.slideValue = 0.0
-        except Exception as ex:
-            seen.append('nudge failed: %s' % str(ex).strip().splitlines()[-1][:60])
-            j.deleteMe()
-            continue
-        seen.append('(%.2f, %.2f, %.2f)' % (t.x * 10, t.y * 10, t.z * 10))
-        if abs(abs(t.x) - 1.0) < 0.05 and abs(t.y) < 0.05 and abs(t.z) < 0.05:
+        vec = getattr(j.geometry, pick)
+        if abs(abs(vec.x) - 1) < 1e-3:
             j.name = name
-            lim = mo.slideLimits
+            lim = j.jointMotion.slideLimits
             lim.isMinimumValueEnabled = True
             lim.isMaximumValueEnabled = True
-            if t.x > 0:
+            if vec.x > 0:
                 lim.minimumValue, lim.maximumValue = 0.0, cm(travel_mm)
             else:
                 lim.minimumValue, lim.maximumValue = -cm(travel_mm), 0.0
             return j
         j.deleteMe()
-    # fall back to the joint's own axes (X direction = the geometry's secondary axis for a point joint)
-    try:
-        geo = adsk.fusion.JointGeometry.createByPoint(comp.originConstructionPoint.createForAssemblyContext(occ_fixed))
-        for direction, pick in ((JD.XAxisJointDirection, 'secondaryAxisVector'),
-                                (JD.YAxisJointDirection, 'thirdAxisVector'),
-                                (JD.ZAxisJointDirection, 'primaryAxisVector')):
-            ji = top.asBuiltJoints.createInput(occ_fixed, occ_moving, geo)
-            ji.setAsSliderJointMotion(direction)
-            j = top.asBuiltJoints.add(ji)
-            v = getattr(j.geometry, pick)
-            if abs(abs(v.x) - 1) < 1e-3:
-                j.name = name
-                lim = j.jointMotion.slideLimits
-                lim.isMinimumValueEnabled = True
-                lim.isMaximumValueEnabled = True
-                if v.x > 0:
-                    lim.minimumValue, lim.maximumValue = 0.0, cm(travel_mm)
-                else:
-                    lim.minimumValue, lim.maximumValue = -cm(travel_mm), 0.0
-                JOINT_NOTES.append('%s: direction set from the joint axes (nudges moved it by %s mm); check it slides '
-                                   'out sideways.' % (name, ', '.join(seen)))
-                return j
-            j.deleteMe()
-    except Exception as ex:
-        seen.append('axis read failed: %s' % str(ex).strip().splitlines()[-1][:60])
-    raise TBError('could not set up a side-to-side slide (nudges moved it by %s mm)' % ', '.join(seen))
+    raise TBError('no joint axis lies along X, so the side-to-side slide was not added')
 
 
 def build_all(S, part=None):
@@ -1628,7 +1570,6 @@ def build_all(S, part=None):
     if not design:
         raise TBError('Open a Fusion design first.')
     g = compute(S)
-    del JOINT_NOTES[:]
     if part == 'tray' and not any(s_['kind'] == 'tray' for s_ in g['sections']):
         raise TBError('There is no tray to preview: tick Tray compartment on the Compartments tab.')
     root = design.rootComponent
@@ -1710,7 +1651,6 @@ def build_all(S, part=None):
             add_slider(top, base_occ, tray_occ, 'Tray slide', S['size_x'] + 2 * S['rim_ext'])
         except Exception as ex:
             warn.append('Tray joint: %s' % str(ex).splitlines()[0][:200])
-    warn.extend(JOINT_NOTES)
     return g
 
 
