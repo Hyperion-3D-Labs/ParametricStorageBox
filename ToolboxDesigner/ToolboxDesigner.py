@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.9.4'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.9.5'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -152,9 +152,10 @@ def hardware(S):
         'dz': round(3.5 * k, 3),           # latch pins from seam
         'kw': max(3.0, round(4.0 * k, 2)), # outer knuckle width
         'gap': 0.2,
-        # bolt clearance holes, scaled from the X1/P1 reference (M3: hinge 3.5, latch 3.3)
-        'hole': round(3.5 / 3.0 * d, 2),   # hinge line
-        'hole_l': round(3.3 / 3.0 * d, 2), # latch pivots (box knuckles and the latch itself)
+        # X1/P1 reference: the outer arms are tap-drill size so the bolt cuts its own thread (3.3 for M4),
+        # and the part that turns on the bolt is 0.2 mm bigger (radius +0.1)
+        'hole': round(3.3 / 4.0 * d, 2),          # arms: hinge arms on the base, latch arms on base and lid
+        'hole_mid': round(3.3 / 4.0 * d + 0.2, 2),  # turning parts: the lid's hinge knuckle and the latch
     }
     hw['mid'] = hw['span'] - 2 * hw['kw'] - 2 * hw['gap']
     return hw
@@ -461,8 +462,8 @@ def summary_text(S, g):
             lines.append('Handle: %.1f above tray, %.1f under lid' % (sec['handle_top'] - sec['top'], g['ceiling'] - sec['handle_top']))
         if 'swing_clear' in sec:
             lines.append('Lid swing clears the tray by %.1f mm' % sec['swing_clear'])
-    lines.append('Bolts: %d x %sx%g | holes: hinge %.2f, latch %.2f mm' % (3 * n, bolt_name(hw['d']), hw['span'],
-                                                                         hw['hole'], hw['hole_l']))
+    lines.append('Bolts: %d x %sx%g | holes: arms %.2f (self-thread), turning parts %.2f mm'
+                 % (3 * n, bolt_name(hw['d']), hw['span'], hw['hole'], hw['hole_mid']))
     for w in g['warn']:
         lines.append('! ' + w)
     return '\n'.join(lines)
@@ -963,8 +964,8 @@ def build_shell(comp, S, g, role):
     # 5 bolt holes: the hole lines run outside the rim, so one cut along the whole box does them all
     skb = new_sketch(comp, comp.yZConstructionPlane, 'bolt holes')
     pb = Pen(skb, yz_map())
-    teardrop(pb, g['yp_h'], H, hw['hole'] / 2)
-    teardrop(pb, -g['yp_l'], H - dz, hw['hole_l'] / 2)
+    teardrop(pb, g['yp_h'], H, (hw['hole_mid'] if role == 'lid' else hw['hole']) / 2)   # lid knuckle turns
+    teardrop(pb, -g['yp_l'], H - dz, hw['hole'] / 2)                                      # latch arms
     done(skb)
     extrude(comp, skb, all_profiles(skb), L + 2 * e + 2, OP_CUT, (1, 0, 0), body, start=-(L / 2 + e + 1))
 
@@ -1096,7 +1097,7 @@ def build_latch(comp, S, g):
     am = (a + sp['a_I']) / 2
     q.arc(-ri * math.sin(am), ri * math.cos(am), Iu, Iv)
     q.arc(rb, s, 0, ro, close=True)
-    q.circle(0, 0, hw['hole_l'] / 2)
+    q.circle(0, 0, hw['hole_mid'] / 2)           # the latch turns on its bolt
     done(sk2)
     extrude(comp, sk2, all_profiles(sk2), wl + 1, OP_CUT, (1, 0, 0), body, start=x0 - 0.5)
 
@@ -2103,9 +2104,9 @@ def refresh_dialog(inputs, push=True):
             v('size_z').value = cm(g['H'])          # show the fitted height in the greyed field
             _state['syncing'] = False
         hw = g['hw']
-        v('hw_info').text = ('Holes: hinge %.2f, latch %.2f mm | knuckle %.1f mm\n'
+        v('hw_info').text = ('Holes: arms %.2f (self-thread), turning parts %.2f mm | knuckle %.1f mm\n'
                              'Lid knuckle / latch width %.1f mm | %d bolts'
-                             % (hw['hole'], hw['hole_l'], 2 * hw['kr'], hw['mid'], 3 * len(g['units'])))
+                             % (hw['hole'], hw['hole_mid'], 2 * hw['kr'], hw['mid'], 3 * len(g['units'])))
     except Exception as ex:
         txt = 'ERROR: %s' % ex
     v('summary').text = txt
