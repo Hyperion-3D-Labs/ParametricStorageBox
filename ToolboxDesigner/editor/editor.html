@@ -55,7 +55,8 @@
     <div class="row"><span class="k">Label</span>
       <select id="style"><option value="none">None</option><option value="offset">Offset tab</option>
         <option value="floor">Floor</option></select>
-      <input type="text" id="text" class="grow" placeholder="label text" maxlength="40"></div>
+      <input type="text" id="text" class="grow" placeholder="label text" maxlength="40">
+      <button id="styleAll" title="Give every compartment in this layer the label type picked here (each keeps its own text)">Apply to all</button></div>
     <div class="row"><span class="k" style="width:78px">Pocket depth</span><input type="text" id="depth" style="width:70px" placeholder="full">
       <span id="full" style="color:#777"></span></div>
   </div>
@@ -284,6 +285,7 @@ $('splitV').onclick = () => split(true);
 $('splitH').onclick = () => split(false);
 $('reset').onclick = () => edit((c, s) => { s.comps = defaultLayout(); s.sel = 0; });
 $('style').onchange = () => edit(c => { c.s = $('style').value; });
+$('styleAll').onclick = () => edit((c, s) => { const st = $('style').value; s.comps.forEach(x => { x.s = st; }); });
 $('text').oninput = () => edit(c => { c.t = $('text').value.replace(/"/g, ''); if (c.t && c.s === 'none') c.s = 'offset'; });
 $('depth').onchange = () => edit((c, s) => {
   const v = $('depth').value.trim().toLowerCase(), n = parseFloat(v);

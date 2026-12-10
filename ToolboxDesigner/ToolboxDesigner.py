@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.9.1'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.9.2'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -36,7 +36,7 @@ EPS = 1e-4
 DEFAULTS = {
     # box
     'size_x': 163.4, 'size_y': 100.4, 'size_z': 54.8, 'fit_height': 1,
-    'corner_R': 7.0, 'wall': 2.0, 'floor': 2.0,
+    'corner_R': 7.0, 'wall': 2.0, 'floor': 2.0, 'lid_top': 2.0,
     'rim_ext': 2.0, 'rim_h': 3.0, 'chamfer': 2.0,
     'seal': 'tongue', 'groove_r': 1.0, 'tongue_r': 0.8,
     'gasket_w': 2.0, 'gasket_d': 1.5, 'gasket_squish': 0.4, 'gasket_clear': 0.15,
@@ -69,7 +69,7 @@ DEFAULTS = {
 # numeric settings mirrored to Fusion User Parameters (key -> unit)
 PARAM_KEYS = {
     'size_x': 'mm', 'size_y': 'mm', 'size_z': 'mm', 'fit_height': '',
-    'corner_R': 'mm', 'wall': 'mm', 'floor': 'mm',
+    'corner_R': 'mm', 'wall': 'mm', 'floor': 'mm', 'lid_top': 'mm',
     'rim_ext': 'mm', 'rim_h': 'mm', 'chamfer': 'mm', 'groove_r': 'mm', 'tongue_r': 'mm',
     'gasket_w': 'mm', 'gasket_d': 'mm', 'gasket_squish': 'mm', 'gasket_clear': 'mm',
     'hw_count': '', 'hw_inset': 'mm', 'bolt_d': 'mm', 'bolt_len': 'mm',
@@ -327,12 +327,13 @@ def compute(S):
     g['clear'] = th
 
     # total closed height (outer, without knuckles): typed, or fitted to the contents
-    H_need = round(need + 2 * f, 2)
+    lt = S['lid_top']
+    H_need = round(need + f + lt, 2)
     g['H_need'] = H_need
     parts_txt = 'base ribs %g + base head room %g' % (hs, hh)
     if tray_on:
         parts_txt += ' + tray %g + tray head room %g' % (ht, th)
-    parts_txt += ' + floor and lid top %g' % (2 * f)
+    parts_txt += ' + floor %g + lid top %g' % (f, lt)
     if int(S['fit_height']):
         H = H_need
     else:
@@ -364,7 +365,7 @@ def compute(S):
                       'tab) to at least %.1f mm or lower the base.'
                       % ('ribs and head room' if tray_on and hh > 0 else 'ribs', base_top, Hb, base_top))
     g.update(Hb=Hb, Hl=Hl, H=Hb + Hl)
-    g['ceiling'] = Hb + Hl - f
+    g['ceiling'] = Hb + Hl - lt
     if S['seal'] == 'gasket':
         if S['gasket_w'] > t + e - 1.6:
             raise TBError('Gasket width %.1f leaves less than 0.8 mm of rim each side (max %.1f)'
@@ -392,8 +393,8 @@ def compute(S):
     g['stack'] = stack
 
     if int(S['lid_label']) and S['lid_text'].strip():
-        if S['lid_depth'] > f - 0.6:
-            raise TBError('Lid label depth %.1f leaves less than 0.6 mm of lid top (floor %.1f)' % (S['lid_depth'], f))
+        if S['lid_depth'] > lt - 0.6:
+            raise TBError('Lid label depth %.1f leaves less than 0.6 mm of lid top (lid top %.1f)' % (S['lid_depth'], lt))
         if S['lid_text_h'] < 3:
             raise TBError('Lid label text must be at least 3 mm tall')
         tw = S['lid_ratio'] * S['lid_text_h'] * len(S['lid_text'].strip())
@@ -450,7 +451,7 @@ def summary_text(S, g):
     lines = [
         'Toolbox Designer v%s' % VERSION,
         'Outer: %.1f x %.1f x %.1f mm (with hinges)' % (ox, oy, oz),
-        'Base %.1f (hinge) + Lid %.1f = %.1f | interior %.1f mm' % (g['Hb'], g['Hl'], g['H'], g['H'] - 2 * S['floor']),
+        'Base %.1f (hinge) + Lid %.1f = %.1f | interior %.1f mm' % (g['Hb'], g['Hl'], g['H'], g['H'] - S['floor'] - S['lid_top']),
         'Stack: %s' % (' + '.join(parts) if parts else 'empty box'),
     ]
     for sec in g['sections']:
@@ -747,8 +748,18 @@ def crease_edges(body, edges, convex_only=True, min_angle=12.0, keep=None, conca
     return out
 
 
+_LAST_ERR = ['']
+
+
+def why():
+    """Fusion's message for the last failed fillet, for the build notes."""
+    m = _LAST_ERR[0]
+    return (' [Fusion: %s]' % m) if m else ''
+
+
 def try_fillet(comp, edges, r):
     """Fillet with r, retry at r/2; True if it worked (or nothing to do)."""
+    _LAST_ERR[0] = ''
     if not edges:
         return True
     for rr in (r, r / 2):
@@ -756,8 +767,11 @@ def try_fillet(comp, edges, r):
             break
         try:
             fillet_edges(comp, edges, rr)
+            _LAST_ERR[0] = ''
             return True
-        except Exception:
+        except Exception as ex:
+            txt = str(ex).strip().splitlines()
+            _LAST_ERR[0] = ('%d edges, r %.2f: %s' % (len(edges), rr, txt[-1] if txt else '?'))[:160]
             continue
     return False
 
@@ -856,7 +870,8 @@ def teardrop(pen, y, z, r):
 def build_shell(comp, S, g, role):
     """Base or lid, modelled floor-down with the seam at z=H. The lid is moved into place afterwards."""
     H = g['Hb'] if role == 'base' else g['Hl']
-    L, Wd, R, t, f = S['size_x'], S['size_y'], S['corner_R'], S['wall'], S['floor']
+    L, Wd, R, t = S['size_x'], S['size_y'], S['corner_R'], S['wall']
+    f = S['floor'] if role == 'base' else S['lid_top']
     e, hr, c = S['rim_ext'], S['rim_h'], S['chamfer']
     hw = g['hw']
     kw, kr, gap, span_, dz = hw['kw'], hw['kr'], hw['gap'], hw['span'], hw['dz']
@@ -989,7 +1004,7 @@ def build_shell(comp, S, g, role):
         if bb.maxPoint.y * bb.minPoint.y > 0 and max(ys) > yr:
             edges += face_edges(fc)
     if not try_fillet(comp, crease_edges(body, edges), min(0.8, 0.2 * kr)):
-        W.append('%s: knuckle fillets failed, left sharp.' % name)
+        W.append('%s: knuckle fillets failed, left sharp.' % name + why())
 
     # 8 lid label. The lid is modelled upside down and later turned 180 deg about Y, so assembly X is
     # local -X here; Y is unchanged. Reading from the front (latch side) when the box is closed.
@@ -1104,7 +1119,7 @@ def build_latch(comp, S, g):
             side += face_edges(fc)
     ok2 = try_fillet(comp, crease_edges(body, side), 0.4)
     if not (ok1 and ok2):
-        g['warn'].append('Latch: some fillets failed, left sharp.')
+        g['warn'].append('Latch: some fillets failed, left sharp.' + why())
     return body
 
 
@@ -1192,7 +1207,7 @@ def fillet_lips(comp, body, z0, lh, xs, yf, lip, warn):
 
     convex = crease_edges(body, _edges(body), convex_only=True, keep=vertical_at(yo))
     if not try_fillet(comp, convex, r):
-        warn.append('Tray: lip end corner fillets failed, left sharp.')
+        warn.append('Tray: lip end corner fillets failed, left sharp.' + why())
     inner_v = crease_edges(body, _edges(body), convex_only=False, concave_only=True, keep=vertical_at(yi))
     inner_h = crease_edges(body, _edges(body), convex_only=False, concave_only=True,
                            keep=lambda e, m: abs(m.z - zl) < tol)
@@ -1203,7 +1218,7 @@ def fillet_lips(comp, body, z0, lh, xs, yf, lip, warn):
                            keep=lambda e, m: abs(m.z - zl) < tol)
     ok_h = try_fillet(comp, inner_h, r)
     if not (ok_v and ok_h):
-        warn.append('Tray: some lip-to-wall fillets failed, left square.')
+        warn.append('Tray: some lip-to-wall fillets failed, left square.' + why())
 
 
 def build_section(comp, S, g, sec, base_body, warn):
@@ -1224,7 +1239,8 @@ def build_section(comp, S, g, sec, base_body, warn):
             # sketch on the XY plane (a face sketch also projects the face edges, giving extra profiles)
             skh = new_sketch(comp, XY, 'base head room')
             ph = Pen(skh, xy_map(0))
-            ph.rrect(0, 0, Lf - 2 * cw, Wf - 2 * cw, max(Rf - cw, 0.5))
+            # same corner radius as the pockets below, so the wall runs straight up with no step in the corners
+            ph.rrect(0, 0, Lf - 2 * cw, Wf - 2 * cw, max(min(max(S['pocket_r'], S['scoop_r']), Rf - cw), 0.5))
             done(skh)
             prof = pick_profile_by_curve(skh, ph.curves[0]) or skh.profiles.item(0)
             blk = extrude(comp, skh, prof, head, OP_CUT, (0, 0, -1), body, start=z0 + h + head)
@@ -1291,14 +1307,16 @@ def build_section(comp, S, g, sec, base_body, warn):
             for i in range(cut.endFaces.count):
                 edges += face_edges(cut.endFaces.item(i), outer_only=False)
             if not try_fillet(comp, edges, rs):
-                warn.append('%s: floor fillet (%.1f mm, depth %g) failed, left square.' % (sec['name'], rs, dep))
+                warn.append('%s: floor fillet (%.1f mm, depth %g) failed, left square.' % (sec['name'], rs, dep) + why())
     if sec['kind'] == 'base' and sec.get('head', 0) > 0 and sec['pockets'] and len(sec['pockets']) > 1:
         # head room: round the inside corner where each divider top meets the taller outer wall
-        zt_ = top / 10.0
+        zt_, cw_ = top / 10.0, S['comp_wall']
+        xw, yw = (Lf / 2 - cw_) / 10.0, (Wf / 2 - cw_) / 10.0
+        on_wall = lambda m: abs(abs(m.x) - xw) < 0.005 or abs(abs(m.y) - yw) < 0.005
         joints = crease_edges(body, _edges(body), convex_only=False, concave_only=True,
-                              keep=lambda e, m: abs(m.z - zt_) < 0.02)
+                              keep=lambda e, m: abs(m.z - zt_) < 0.02 and on_wall(m))
         if not try_fillet(comp, joints, min(1.0, S['comp_div'])):
-            warn.append('Base: divider-to-wall fillets in the head room failed, left square.')
+            warn.append('Base: divider-to-wall fillets in the head room failed, left square.' + why())
 
     # offset label tabs: sunk `tab_drop` below the top; one profile sketch per distinct tab shape,
     # placed per compartment with an offset extrude
@@ -1407,7 +1425,7 @@ def build_section(comp, S, g, sec, base_body, warn):
         ok1 = try_fillet(comp, crease_edges(body, plate_edges()), min(1.5, th_ / 2 - 0.3))
         ok2 = try_fillet(comp, crease_edges(body, plate_edges(), convex_only=False, concave_only=True), 1.0)
         if not (ok1 and ok2):
-            warn.append('Tray: some handle fillets failed, left sharp.')
+            warn.append('Tray: some handle fillets failed, left sharp.' + why())
     elif sec['kind'] == 'tray' and sec.get('handle') == 'notches':
         rn = min(12.0, h - sec['floor'] - 1.0)
         skn = new_sketch(comp, YZ, 'finger notch')
@@ -1468,6 +1486,9 @@ def save_settings(design, S):
 # Top-level build
 # ----------------------------------------------------------------------------------------------
 
+JOINT_NOTES = []      # notes from the joint set-up, added to the build notes
+
+
 def find_bore_face(body, y, z, xlo, xhi):
     """Cylindrical bolt-hole face on the X-parallel axis through (y, z) mm, within x range (mm)."""
     for i in range(body.faces.count):
@@ -1498,16 +1519,32 @@ def add_revolute(top, occ_fixed, body_fixed, occ_moving, axis_yz, xr, name, prob
     j.name = name
     mo = j.jointMotion
     p0 = adsk.core.Point3D.create(cm(probe[0]), cm(probe[1]), cm(probe[2]))
-    sign = 0
+    sign, why_ = 0, ''
     try:
         mo.rotationValue = 0.35
+        adsk.doEvents()
         p1 = p0.copy()
         p1.transformBy(occ_moving.transform2 if hasattr(occ_moving, 'transform2') else occ_moving.transform)
         mo.rotationValue = 0.0
         if p1.distanceTo(p0) > 1e-5:
             sign = 1 if opens(p0, p1) else -1
-    except Exception:
-        sign = 0
+        else:
+            why_ = 'nudge did not move the part'
+    except Exception as ex:
+        why_ = 'nudge failed: %s' % str(ex).strip().splitlines()[-1][:80]
+    if sign == 0:
+        # fall back to the joint's own axis: a positive turn is right-handed about its primary axis
+        try:
+            jg = j.geometry
+            v = jg.primaryAxisVector.crossProduct(jg.origin.vectorTo(p0))
+            if v.length > 1e-9:
+                v.scaleBy(0.01 / v.length)
+                p1 = p0.copy()
+                p1.translateBy(v)
+                sign = 1 if opens(p0, p1) else -1
+                JOINT_NOTES.append('%s: limits set from the joint axis (%s); check it opens the right way.' % (name, why_))
+        except Exception as ex:
+            why_ += '; axis read failed: %s' % str(ex).strip().splitlines()[-1][:60]
     lim = mo.rotationLimits
     lim.isMinimumValueEnabled = True
     lim.isMaximumValueEnabled = True
@@ -1517,7 +1554,7 @@ def add_revolute(top, occ_fixed, body_fixed, occ_moving, axis_yz, xr, name, prob
         lim.minimumValue, lim.maximumValue = -math.pi, 0.0
     else:
         lim.minimumValue, lim.maximumValue = -math.pi, math.pi
-        raise TBError('could not tell which way opens; limits left at +/-180')
+        raise TBError('could not tell which way opens (%s); limits left at +/-180' % why_)
     return j
 
 
@@ -1526,6 +1563,7 @@ def add_slider(top, occ_fixed, occ_moving, name, travel_mm):
     Fusion decides how a joint's axes are oriented, so try each axis, nudge, and keep the one that moves in X."""
     comp = occ_fixed.component
     JD = adsk.fusion.JointDirections
+    seen = []
     for direction in (JD.XAxisJointDirection, JD.YAxisJointDirection, JD.ZAxisJointDirection):
         geo = adsk.fusion.JointGeometry.createByPoint(comp.originConstructionPoint.createForAssemblyContext(occ_fixed))
         ji = top.asBuiltJoints.createInput(occ_fixed, occ_moving, geo)
@@ -1534,12 +1572,15 @@ def add_slider(top, occ_fixed, occ_moving, name, travel_mm):
         mo = j.jointMotion
         try:
             mo.slideValue = 1.0                                   # 10 mm
+            adsk.doEvents()
             tm = occ_moving.transform2 if hasattr(occ_moving, 'transform2') else occ_moving.transform
             t = tm.translation
             mo.slideValue = 0.0
-        except Exception:
+        except Exception as ex:
+            seen.append('nudge failed: %s' % str(ex).strip().splitlines()[-1][:60])
             j.deleteMe()
             continue
+        seen.append('(%.2f, %.2f, %.2f)' % (t.x * 10, t.y * 10, t.z * 10))
         if abs(abs(t.x) - 1.0) < 0.05 and abs(t.y) < 0.05 and abs(t.z) < 0.05:
             j.name = name
             lim = mo.slideLimits
@@ -1551,7 +1592,32 @@ def add_slider(top, occ_fixed, occ_moving, name, travel_mm):
                 lim.minimumValue, lim.maximumValue = -cm(travel_mm), 0.0
             return j
         j.deleteMe()
-    raise TBError('could not set up a side-to-side slide')
+    # fall back to the joint's own axes (X direction = the geometry's secondary axis for a point joint)
+    try:
+        geo = adsk.fusion.JointGeometry.createByPoint(comp.originConstructionPoint.createForAssemblyContext(occ_fixed))
+        for direction, pick in ((JD.XAxisJointDirection, 'secondaryAxisVector'),
+                                (JD.YAxisJointDirection, 'thirdAxisVector'),
+                                (JD.ZAxisJointDirection, 'primaryAxisVector')):
+            ji = top.asBuiltJoints.createInput(occ_fixed, occ_moving, geo)
+            ji.setAsSliderJointMotion(direction)
+            j = top.asBuiltJoints.add(ji)
+            v = getattr(j.geometry, pick)
+            if abs(abs(v.x) - 1) < 1e-3:
+                j.name = name
+                lim = j.jointMotion.slideLimits
+                lim.isMinimumValueEnabled = True
+                lim.isMaximumValueEnabled = True
+                if v.x > 0:
+                    lim.minimumValue, lim.maximumValue = 0.0, cm(travel_mm)
+                else:
+                    lim.minimumValue, lim.maximumValue = -cm(travel_mm), 0.0
+                JOINT_NOTES.append('%s: direction set from the joint axes (nudges moved it by %s mm); check it slides '
+                                   'out sideways.' % (name, ', '.join(seen)))
+                return j
+            j.deleteMe()
+    except Exception as ex:
+        seen.append('axis read failed: %s' % str(ex).strip().splitlines()[-1][:60])
+    raise TBError('could not set up a side-to-side slide (nudges moved it by %s mm)' % ', '.join(seen))
 
 
 def build_all(S, part=None):
@@ -1562,8 +1628,9 @@ def build_all(S, part=None):
     if not design:
         raise TBError('Open a Fusion design first.')
     g = compute(S)
+    del JOINT_NOTES[:]
     if part == 'tray' and not any(s_['kind'] == 'tray' for s_ in g['sections']):
-        raise TBError('There is no tray to preview: tick Removable tray on the Compartments tab.')
+        raise TBError('There is no tray to preview: tick Tray compartment on the Compartments tab.')
     root = design.rootComponent
     for i in range(root.occurrences.count - 1, -1, -1):
         occ = root.occurrences.item(i)
@@ -1630,19 +1697,20 @@ def build_all(S, part=None):
                      'Lid hinge', (u0, -S['size_y'] / 2, g['Hb'] + g['Hl'] / 2),
                      lambda a, b: b.z > a.z)                       # front of the lid rises
     except Exception as ex:
-        warn.append('Hinge joint: %s' % str(ex).splitlines()[0][:90])
+        warn.append('Hinge joint: %s' % str(ex).splitlines()[0][:200])
     for k, (lo, xc) in enumerate(zip(latch_occs, g['units'])):
         try:
             add_revolute(top, base_occ, base_body, lo, (-g['yp_l'], g['Hb'] - hw['dz']), (xc - span_ / 2, xc + span_ / 2),
                          'Latch %d pivot' % (k + 1), (xc, -g['yp_l'], g['Hb'] + hw['dz'] + 3),
                          lambda a, b: b.y < a.y)                   # top of the latch swings outward
         except Exception as ex:
-            warn.append('Latch %d joint: %s' % (k + 1, str(ex).splitlines()[0][:90]))
+            warn.append('Latch %d joint: %s' % (k + 1, str(ex).splitlines()[0][:200]))
     if tray_occ is not None:
         try:
             add_slider(top, base_occ, tray_occ, 'Tray slide', S['size_x'] + 2 * S['rim_ext'])
         except Exception as ex:
-            warn.append('Tray joint: %s' % str(ex).splitlines()[0][:90])
+            warn.append('Tray joint: %s' % str(ex).splitlines()[0][:200])
+    warn.extend(JOINT_NOTES)
     return g
 
 
@@ -1695,7 +1763,8 @@ TIPS = {
                 'meets the lid (the seam), so it sets how tall the base and lid each are. It must be at least as '
                 'high as the base ribs (plus base head room when there is a tray).'),
     'wall': ('External wall thickness', 'Thickness of the outside walls of the base and lid.'),
-    'floor': ('Floor / lid top thickness', 'Thickness of the base floor and of the lid top.'),
+    'floor': ('Base floor thickness', 'Thickness of the bottom of the base.'),
+    'lid_top': ('Lid top thickness', 'Thickness of the top of the lid. A lid label is engraved or inlaid into it.'),
     'hw_count': ('Hinge/Latch count', 'Number of hinges along the back (same number of latches on the front). '
                  '0 = automatic: 2 for boxes under 260 mm long, otherwise 3.'),
     'hw_inset': ('Inset from ends', 'Distance from each end of the box to the outer hinge/latch.'),
@@ -1865,7 +1934,7 @@ def _check(parent, id_, name, val):
     return _tip(parent.addBoolValueInput(id_, name, True, '', bool(val)), id_)
 
 
-BOX_VALUES = (('corner_R', 'Corner radius'), ('wall', 'External wall thickness'), ('floor', 'Floor / lid top thickness'))
+BOX_VALUES = (('corner_R', 'Corner radius'), ('wall', 'External wall thickness'), ('floor', 'Base floor thickness'), ('lid_top', 'Lid top thickness'))
 RIM_VALUES = (('rim_ext', 'Rim overhang'), ('rim_h', 'Rim height'), ('chamfer', 'Bottom chamfer'))
 TONGUE_VALUES = (('groove_r', 'Groove radius (base)'), ('tongue_r', 'Tongue radius (lid)'))
 GASKET_VALUES = (('gasket_w', 'Channel width'), ('gasket_d', 'Channel depth'),
