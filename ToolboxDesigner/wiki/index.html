@@ -173,7 +173,7 @@ the hinge, the latch pivot, and the catch the latch hooks onto.</p>
 <tr><td>Hinge/Latch count</td><td>How many hinges along the back; the front gets the same number of latches. 0 = automatic (2 for boxes under 260 mm wide, otherwise 3).</td></tr>
 <tr><td>Hinge height</td><td>Height of the hinge pin above the bottom of the base. This is the seam where the base meets the lid, so it sets how tall each half is. See <a href="#height">Height</a> for its limits.</td></tr>
 <tr><td>Inset from ends</td><td>Distance from each end of the box to the outer hinge/latch (see Box size, top view).</td></tr>
-<tr><td>Bolt</td><td>M2.5, M3, M4 or M5. Sets the knuckle size and the clearance holes, scaled from the X1/P1 toolbox: hinge 3.5/3 × d (3.5 mm for M3), latch pivots 3.3/3 × d (3.3 mm for M3).</td></tr>
+<tr><td>Bolt</td><td>M2.5, M3, M4 or M5. Sets the knuckle size and the holes, scaled from the X1/P1 toolbox. The arms (the base's hinge knuckles and the latch knuckles on base and lid) are tap-drill size, 3.3/4 × d, so the bolt cuts its own thread. The parts that turn on the bolt (the lid's hinge knuckle and the latch) are 0.2 mm bigger so they swing freely. M4: 3.3 / 3.5 mm, as on the X1; M3: 2.47 / 2.67 mm.</td></tr>
 <tr><td>Bolt length</td><td>Each hinge/latch is exactly this long, so a bolt of this length passes right through. Too short and there's no room for the lid knuckle; the add-in rejects it.</td></tr>
 <tr><td>Generate latch part</td><td>Puts a latch at every latch position. They are copies of one component, so editing one updates all of them.</td></tr>
 <tr><td>Latch snap</td><td>How much the hook pinches the catch bolt before it clicks over. More = firmer, but harder to open.</td></tr>
@@ -187,7 +187,7 @@ browser › <i>Drive Joints</i> to type an angle. Each joint stops at 0° (close
 The tray has a <b>Tray slide</b> joint: it only moves side-to-side (to the right, seen from the front), staying level, from its home position out until it is clear of the box, so you can see the base compartments. It cannot go past home.</p>
 <h3>Bolt holes print round</h3>
 <p>The bolt holes lie on their side when printed, so their tops would sag. Each hole gets a small 45° point on top (a
-“teardrop”) that prints without sagging; the bolt still sits in the round part. The point is on the side that faces up
+“teardrop”) that prints without sagging; the bolt still threads into the round part. The point is on the side that faces up
 when printed: up for the base, and up for the lid once it's flipped onto its top.</p>
 
 <!-- ================================================================== -->
@@ -308,7 +308,7 @@ pocket corners seen from above; the floor fillet (scoop) rounds the bottom edges
 <tr><td>Tray</td><td>Print floor-down.</td></tr>
 <tr><td>Latch</td><td>Print lying on its side (profile face down), one per latch position. Edges are rounded except at the hook seat, which keeps its snap.</td></tr>
 <tr><td>Gasket</td><td>TPU, flat, 100% infill. Press it into the base channel.</td></tr>
-<tr><td>Bolts</td><td>3 per hinge/latch pair, of the size and length you chose. The holes are clearance holes, so hold each bolt with a nut (or glue the head).</td></tr>
+<tr><td>Bolts</td><td>3 per hinge/latch pair, of the size and length you chose. Screw them in; they cut their own thread in the arms, and the lid knuckle and latch turn freely on them.</td></tr>
 </table>
 
 <h2 id="params">Parameters</h2>

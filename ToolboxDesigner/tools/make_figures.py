@@ -231,7 +231,7 @@ def latch_geom(S, g):
     arc = lambda r, a0, a1, n=40: [(-r * math.sin(a0 + (a1 - a0) * i / n), r * math.cos(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
     sector = Polygon(arc(ro, 0, a) + arc(ri, a, 0))          # band the bolt travels through when opening
     slot = unary_union([sector, circ(0, s, rb)])            # + the seat; the step at ri is the snap
-    body = body.difference(slot).difference(circ(0, 0, hw['hole_l'] / 2))
+    body = body.difference(slot).difference(circ(0, 0, hw['hole_mid'] / 2))
     # latch frame (u outward, v up from pivot) -> section (y, z): y = -(yp + u), z = zP + v
     return affinity.affine_transform(body, [-1, 0, 0, 1, -yp, zP])
 
@@ -408,7 +408,7 @@ def fig_hinge(S, g):
     fg.dim((Wd / 2 + e, Hb), (yp, Hb), -(kr + 2.5) * fg.k, 'axis %.1f out' % hw['hinge_off'])
     fg.leader((yp, Hb + hw['hole'] / 2 * 1.3), (yp + 2.2, Hb + 6.5), 'teardrop Ø%.2f' % hw['hole'])
     # panel 2: at the lid knuckle
-    lid_k = to_assembly(knuckle(S, g, +1, Hl, False).difference(teardrop(yp, Hl, hw['hole'] / 2)), g)
+    lid_k = to_assembly(knuckle(S, g, +1, Hl, False).difference(teardrop(yp, Hl, hw['hole_mid'] / 2)), g)
     l2 = unary_union([lid, lid_k])
     sh = lambda geom: affinity.translate(geom, off, 0)
     fg.geom(sh(base.intersection(clip)), 'base')
