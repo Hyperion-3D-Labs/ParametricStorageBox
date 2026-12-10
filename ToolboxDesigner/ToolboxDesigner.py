@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.9.0'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.9.1'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -99,7 +99,7 @@ class TBError(Exception):
 # Empty layout = one compartment covering everything.
 
 def default_layout():
-    return [{'r': [0.0, 0.0, 1.0, 1.0], 's': 'offset', 't': '', 'd': None}]
+    return [{'r': [0.0, 0.0, 1.0, 1.0], 's': 'none', 't': '', 'd': None}]
 
 
 def parse_layout(text):
@@ -115,7 +115,7 @@ def parse_layout(text):
         r = [min(1.0, max(0.0, float(v))) for v in c['r']]
         if r[2] - r[0] < EPS or r[3] - r[1] < EPS:
             continue
-        s = c.get('s', 'offset')
+        s = c.get('s', 'none')
         s = 'offset' if s in ('tab', 'angled') else s            # older layouts
         comps.append({'r': r, 's': s if s in LABEL_STYLES else 'none',
                       't': str(c.get('t', '') or '').replace('"', ''),
@@ -781,6 +781,24 @@ def merge_bodies(comp, bodies, name):
     return target
 
 
+def merged_survivors(bodies, name):
+    """After merge_bodies: every body that still exists (letters that don't touch can stay separate).
+    Leftovers are named after the label so they are easy to find; callers move/colour all of them."""
+    out = []
+    for b in bodies:
+        try:
+            if b is not None and b.isValid:
+                out.append(b)
+        except Exception:
+            pass
+    for i, b in enumerate(out[1:], 2):
+        try:
+            b.name = '%s %d' % (name, i)
+        except Exception:
+            pass
+    return out
+
+
 def feature_bodies(feat):
     return [feat.bodies.item(i) for i in range(feat.bodies.count)]
 # Builders
@@ -987,8 +1005,10 @@ def build_shell(comp, S, g, role):
         elif S['lid_style'] == 'inlay':
             try:
                 ext = extrude(comp, sk_lbl, st, S['lid_depth'], OP_NEW, (0, 0, 1))
-                inl = merge_bodies(comp, feature_bodies(ext), 'Lid label (inlay)')
-                g.setdefault('lid_extra', []).append(inl)      # moved with the lid
+                letters = feature_bodies(ext)
+                merge_bodies(comp, letters, 'Lid label (inlay)')
+                # every letter body moves with the lid (letters that don't touch may not merge into one body)
+                g.setdefault('lid_extra', []).extend(merged_survivors(letters, 'Lid label (inlay)'))
             except Exception as ex:
                 W.append('Lid label inlay body failed (%s).' % str(ex).splitlines()[0][:80])
         sk_lbl.isVisible = False
@@ -1201,10 +1221,13 @@ def build_section(comp, S, g, sec, base_body, warn):
         if head > 0:
             # head room: the outer walls (tray ledge) carry on up; everything inside drops back to rib height
             cw = S['comp_wall']
-            skh = new_sketch(comp, blk.endFaces.item(0), 'base head room')
-            Pen(skh, xy_map(z0 + h + head)).rrect(0, 0, Lf - 2 * cw, Wf - 2 * cw, max(Rf - cw, 0.5))
+            # sketch on the XY plane (a face sketch also projects the face edges, giving extra profiles)
+            skh = new_sketch(comp, XY, 'base head room')
+            ph = Pen(skh, xy_map(0))
+            ph.rrect(0, 0, Lf - 2 * cw, Wf - 2 * cw, max(Rf - cw, 0.5))
             done(skh)
-            blk = extrude(comp, skh, skh.profiles.item(0), head, OP_CUT, (0, 0, -1), body)
+            prof = pick_profile_by_curve(skh, ph.curves[0]) or skh.profiles.item(0)
+            blk = extrude(comp, skh, prof, head, OP_CUT, (0, 0, -1), body, start=z0 + h + head)
     elif sec.get('lip'):
         # X1/P1-style lips: full-footprint base for the lip height, the middle of the front cut back to the
         # body line, then the body (front set in, back full width) on top. All sketches on XY, offset starts.
@@ -1327,7 +1350,10 @@ def build_section(comp, S, g, sec, base_body, warn):
                 if ok:
                     ext = extrude(comp, flat[key], ok, drop, OP_NEW, (0, 0, 1), start=zs)
                     n_lbl += 1
-                    merge_bodies(comp, feature_bodies(ext), '%s label %d (%s)' % (sec['name'], n_lbl, txt))
+                    nm = '%s label %d (%s)' % (sec['name'], n_lbl, txt)
+                    letters = feature_bodies(ext)
+                    merge_bodies(comp, letters, nm)
+                    merged_survivors(letters, nm)
             if not ok:
                 raise TBError('font')
         except Exception:
@@ -2180,10 +2206,11 @@ class PreviewHandler(adsk.core.CommandEventHandler if HAVE_ADSK else object):
             build_all(read_dialog(args.command.commandInputs, _state['S']), _state.pop('part', None))
             args.isValidResult = False
         except Exception as ex:
-            try:
-                args.command.commandInputs.itemById('summary').text = 'PREVIEW FAILED: %s' % ex
-            except Exception:
-                pass
+            for sid in ('summary', 'summary2'):         # show it on the Box and Compartments tabs
+                try:
+                    args.command.commandInputs.itemById(sid).text = 'PREVIEW FAILED: %s' % ex
+                except Exception:
+                    pass
 
 
 class ExecuteHandler(adsk.core.CommandEventHandler if HAVE_ADSK else object):

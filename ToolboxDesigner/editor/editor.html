@@ -69,7 +69,7 @@ const SEC = {};              // key -> {comps, sel, meta}
 let cur = 'base';
 const $ = id => document.getElementById(id);
 const r6 = v => Math.round(v * 1e6) / 1e6;
-const defaultLayout = () => [{r: [0, 0, 1, 1], s: 'offset', t: '', d: null}];
+const defaultLayout = () => [{r: [0, 0, 1, 1], s: 'none', t: '', d: null}];
 
 function parseLayout(text) {
   text = (text || '').trim();
