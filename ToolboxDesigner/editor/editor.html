@@ -29,6 +29,8 @@
   button { padding: 2px 8px; font-size: 12px; cursor: pointer; }
   select, input[type=text] { padding: 2px 4px; border: 1px solid #bbb; border-radius: 2px; font-size: 12px; }
   input[type=text] { width: 100%; }
+  input.num { width: 62px; font-weight: 600; }
+  input.num:disabled { background: transparent; border-color: transparent; color: #333; }
   #err { color: #b00; font-size: 11px; min-height: 14px; margin-top: 4px; }
   #off { color: #888; text-align: center; padding: 40px 0; display: none; }
 </style>
@@ -39,7 +41,11 @@
   <div id="stage"><div id="grid"><div id="drag"></div></div></div>
   <div id="off">This section is turned off.</div>
   <div id="controls">
-    <div class="row"><span class="k">Selected</span><b id="selname" class="grow">-</b></div>
+    <div class="row"><span class="k">Selected</span><b id="selname">-</b><span>·</span>
+      <input type="text" id="selW" class="num" title="Width (left to right) in mm. Moves the divider beside it.">
+      <span>×</span>
+      <input type="text" id="selD" class="num" title="Depth (back to front) in mm. Moves the divider beside it.">
+      <span style="color:#777">mm</span></div>
     <div class="row"><span class="k">Split</span>
       <button id="splitV" title="Split side by side (vertical divider)">&#9707; Vertical</button>
       <button id="splitH" title="Split front/back (horizontal divider)">&#9636; Horizontal</button>
@@ -185,7 +191,15 @@ function render() {
   const c = s.comps[s.sel];
   if (c) {
     const [wmm, dmm] = mm(c, m);
-    $('selname').textContent = '#' + (s.sel + 1) + '  ·  ' + wmm.toFixed(1) + ' × ' + dmm.toFixed(1) + ' mm';
+    $('selname').textContent = '#' + (s.sel + 1);
+    [['selW', wmm, 0], ['selD', dmm, 1]].forEach(([id, v, ax]) => {
+      const el = $(id), free = movableEdge(c, ax) !== null;
+      el.disabled = !free;
+      el.title = free ? (ax ? 'Depth (back to front) in mm. Moves the divider beside it.'
+                            : 'Width (left to right) in mm. Moves the divider beside it.')
+                      : 'Spans the whole ' + (ax ? 'depth' : 'width') + ' - split it first to change this.';
+      if (document.activeElement !== el) el.value = v.toFixed(1);
+    });
     $('style').value = c.s;
     if (document.activeElement !== $('text')) $('text').value = c.t;
     if (document.activeElement !== $('depth')) $('depth').value = c.d === null ? 'full' : c.d;
@@ -274,6 +288,57 @@ $('depth').onchange = () => edit((c, s) => {
   const v = $('depth').value.trim().toLowerCase(), n = parseFloat(v);
   c.d = (v === '' || v === 'full' || !(n > 0) || n >= s.meta.full) ? null : Math.round(n * 10) / 10;
 });
+
+// ---------- typed sizes: move the divider beside the selected compartment ----------
+// ax 0 = width (x edges r[0]/r[2]), ax 1 = depth (y edges r[1]/r[3]). Prefer the right / front edge.
+function movableEdge(c, ax) {
+  const hi = ax ? 3 : 2, lo = ax ? 1 : 0;
+  if (c.r[hi] < 1 - EPS) return hi;
+  if (c.r[lo] > EPS) return lo;
+  return null;
+}
+function resizeSel(ax, el) {
+  const s = SEC[cur], c = s && s.comps[s.sel];
+  if (!c) return;
+  const m = s.meta, want = parseFloat(el.value);
+  const back = msg => { s.err = msg; render(); };
+  if (!(want > 0)) return back('Enter a size in mm.');
+  const k = movableEdge(c, ax);
+  if (k === null) return back('');
+  const lo = ax ? 1 : 0, hi = ax ? 3 : 2, plo = ax ? 0 : 1, phi = ax ? 2 : 3, span = ax ? m.W : m.L;
+  const cur_ = mm(c, m)[ax], line = c.r[k];
+  // new edge position: grow/shrink the selected compartment by the difference
+  const delta = (want - cur_) / span * (k === hi ? 1 : -1);
+  const nl = r6(line + delta);
+  // every compartment on that divider line, chained along it from the selected one
+  let a = c.r[plo], b = c.r[phi], group = [c], grew = true;
+  while (grew) {
+    grew = false;
+    for (const x of s.comps) {
+      if (group.includes(x)) continue;
+      const on = Math.abs(x.r[lo] - line) < EPS || Math.abs(x.r[hi] - line) < EPS;
+      if (on && Math.min(x.r[phi], b) - Math.max(x.r[plo], a) > EPS) {
+        group.push(x); a = Math.min(a, x.r[plo]); b = Math.max(b, x.r[phi]); grew = true;
+      }
+    }
+  }
+  const saved = s.comps.map(x => x.r.slice());
+  group.forEach(x => {
+    if (Math.abs(x.r[lo] - line) < EPS) x.r[lo] = nl;
+    if (Math.abs(x.r[hi] - line) < EPS) x.r[hi] = nl;
+  });
+  const area = s.comps.reduce((t, x) => t + (x.r[2] - x.r[0]) * (x.r[3] - x.r[1]), 0);
+  const small = s.comps.find(x => x.r[2] - x.r[0] < EPS || x.r[3] - x.r[1] < EPS || Math.min(...mm(x, m)) < 5);
+  const clash = s.comps.some((x, i) => s.comps.some((y, j) => j > i && overlaps(x.r, y.r)));
+  if (small || clash || Math.abs(area - 1) > 1e-6 || nl <= EPS || nl >= 1 - EPS) {
+    s.comps.forEach((x, i) => { x.r = saved[i]; });
+    return back('Can\'t make it ' + want + ' mm: a compartment beside it would be under 5 mm.');
+  }
+  s.err = ''; render(); send();
+}
+$('selW').onchange = () => resizeSel(0, $('selW'));
+$('selD').onchange = () => resizeSel(1, $('selD'));
+['selW', 'selD'].forEach(id => $(id).addEventListener('keydown', ev => { if (ev.key === 'Enter') ev.target.blur(); }));
 window.addEventListener('resize', render);
 
 // ---------- Fusion bridge ----------

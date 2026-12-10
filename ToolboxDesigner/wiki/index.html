@@ -205,9 +205,10 @@ the handle runs side-to-side through the middle.</p>
 (latch side) moves along an arc that curves in toward the tray. A full-width tray that rises above the seam would be
 hit by that wall. <b>Tray lips</b> (on by default) solve this the way the X1/P1 toolbox does:</p>
 <ul>
-<li>The tray's front and back walls are set in by <i>Lip inset</i> (2 mm) for the full height, so the swinging lid clears them.</li>
-<li>Short full-width lips at the bottom of each end (<i>Lip length</i>, the outer 20% of the tray at each end; <i>Lip height</i> 3.4 mm)
-keep the tray located in the box, with the usual tray clearance. The lip ends and every joint between a lip and the tray wall are rounded (up to 1 mm).</li>
+<li>The tray's front wall is set in by <i>Lip inset (see "Fit" below)</i>, 2 mm by default, for the full height, so the swinging lid clears it.</li>
+<li>Short full-width lips at the bottom of that wall, 3.4 mm tall along the outer 20% at each end, keep the tray
+located in the box with the usual tray clearance. The lip ends and every joint between a lip and the tray wall are rounded (up to 1 mm).</li>
+<li>The back stays full width. On the hinge side the lid's back wall moves toward the pin as it opens, away from the tray, so it never needs clearance there.</li>
 </ul>
 <p>The Fit box shows how much the lid clears the tray by. If it would hit, a warning gives the inset needed. Taller trays and
 shallower boxes need more inset: the overlap grows roughly as (tray height above the seam)&sup2; &divide; (2 &times; depth).</p>
@@ -230,6 +231,7 @@ shallower boxes need more inset: the overlap grows roughly as (tray height above
 <table>
 <tr><th>Action</th><th>How</th></tr>
 <tr><td>Select</td><td>Click a compartment. Its size in mm is shown under the picture (inside the walls and dividers).</td></tr>
+<tr><td>Resize</td><td>Type a new width or depth next to <b>Selected</b> and press Enter. The divider beside the compartment (right or front side first) moves, and so does every compartment along that divider. Greyed-out sizes span the whole tray; split first. Neighbours can't go under 5 mm.</td></tr>
 <tr><td>Split</td><td><b>Vertical</b> puts dividers front-to-back, making side-by-side compartments. <b>Horizontal</b> puts dividers side-to-side, making front and back compartments. “into” sets how many (2–6).</td></tr>
 <tr><td>Merge</td><td>Drag from one compartment to another. Everything inside the dashed rectangle becomes one compartment; the rectangle grows to take in any compartment it only partly covers.</td></tr>
 <tr><td>Reset</td><td>Back to a single compartment.</td></tr>

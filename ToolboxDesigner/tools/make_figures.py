@@ -239,7 +239,8 @@ def latch_geom(S, g):
 def pockets_yz(sec, S, x=0.0):
     """Section of a compartment block along Y at x: block minus the pockets crossing x."""
     Wf, top, z0 = sec['Wf'], sec['top'], sec['z0']
-    blk = box(-Wf / 2, z0, Wf / 2, top)
+    yc = sec.get('yc', 0.0)
+    blk = box(yc - Wf / 2, z0, yc + Wf / 2, top)
     cut = []
     for pk in sec['pockets']:
         if pk['x0'] - 1e-6 <= x <= pk['x1'] + 1e-6:
@@ -254,7 +255,7 @@ def pockets_yz(sec, S, x=0.0):
     lip = sec.get('lip')
     if lip and abs(x) >= sec['Lf'] / 2 - lip['len']:
         lw = lip['W'] / 2
-        out = unary_union([out, box(-lw, z0, -Wf / 2, z0 + lip['h']), box(Wf / 2, z0, lw, z0 + lip['h'])])
+        out = unary_union([out, box(-lw, z0, yc - Wf / 2, z0 + lip['h'])])      # front lip only
         r = min(1.0, 0.4 * lip['inset'])                      # lip-top-to-wall fillet (closing rounds inside corners only)
         out = out.buffer(r, join_style=1, resolution=16).buffer(-r, join_style=1, resolution=16)
     return out
@@ -503,15 +504,15 @@ def fig_walls(S, g, xcut=-15.0):
     fg.dim((tw, 1), (Wd / 2, 1), 14, 'Wall %g' % t)
     if 'base' in sec:
         b = sec['base']
-        fg.leader((tw - S_['comp_wall'] / 2, b['top'] - 3), (y1 + 0.5, b['top'] - 3), ('ledge %g (tray lips and ends sit on it)' if 'tray' in sec and sec['tray'].get('lip') else 'ledge %g (tray sits on it)') % S_['comp_wall'])
+        fg.leader((tw - S_['comp_wall'] / 2, b['top'] - 3), (y1 + 0.5, b['top'] - 3), 'ledge %g (tray sits on it)' % S_['comp_wall'])
         fg.leader((tw - S_['comp_wall'] - 0.9, S['floor'] + 0.9), (y1 + 0.5, S['floor'] + 3), 'floor fillet (scoop)')
     if 'tray' in sec:
         tr = sec['tray']
-        gap = tw - tr['Wf'] / 2
+        gap = tw - (tr['yc'] + tr['Wf'] / 2)
         lab = ('gap %.1f = clearance %g + lip inset %g' % (gap, S_['tray_clear'], tr['lip']['inset'])
-               if tr.get('lip') else 'clearance %g' % S_['tray_clear'])
-        fg.leader((tr['Wf'] / 2 + gap / 2, tr['top'] - 4), (y1 + 0.5, tr['top'] - 4), lab)
-        fg.leader((tr['Wf'] / 2 - S_['comp_wall'] / 2, tr['top'] - 1), (y1 + 0.5, tr['top'] - 0.5), 'tray wall %g' % S_['comp_wall'])
+               if gap > S_['tray_clear'] + 0.01 else 'clearance %g' % S_['tray_clear'])
+        fg.leader((tr['yc'] + tr['Wf'] / 2 + gap / 2, tr['top'] - 4), (y1 + 0.5, tr['top'] - 4), lab)
+        fg.leader((tr['yc'] + tr['Wf'] / 2 - S_['comp_wall'] / 2, tr['top'] - 1), (y1 + 0.5, tr['top'] - 0.5), 'tray wall %g' % S_['comp_wall'])
         fg.dim((y0 + 2, tr['z0']), (y0 + 2, tr['z0'] + tr['floor']), 14, 'tray floor %g' % tr['floor'])
     fg.save('walls.svg', 'Walls — base compartments and tray at the side wall (cut %g mm left of centre)' % -xcut)
 
@@ -544,7 +545,7 @@ def fig_tray_lips(S, g):
         fg.line(a_, b_, '#d9480f', 1.6, '6 4')
     fg.line((y0, Hb), (y1, Hb), '#555', 0.8, '5 4')
     fg.text(y1, Hb, 'seam', 'end', 11, dx=-2, dy=-5)
-    wf = -tr['Wf'] / 2
+    wf = tr['yc'] - tr['Wf'] / 2
     fg.dim((wf - lip['inset'], tr['top'] - 2), (wf, tr['top'] - 2), -16, 'inset %g' % lip['inset'])
     if pts:
         fg.leader(pts[len(pts) // 2], (y1 + 0.5, pts[len(pts) // 2][1]), 'lid swing (lowest inner edge)')
@@ -560,7 +561,7 @@ def fig_tray_lips_top(S, g):
     Lf, Wb, W, R = tr['Lf'], tr['Wf'], lip['W'], lip['R']
     fg = Fig(-Lf / 2 - 6, Lf / 2 + 6, -W / 2 - 6, W / 2 + 14, 3.2, pad=(30, 60, 30, 40))
     full = rrect(Lf, W, R)
-    body = rrect(Lf, Wb, min(R, Wb / 2 - 0.5))
+    body = rrect(Lf, Wb, min(R, Wb / 2 - 0.5), cy=tr['yc'])
     xs = Lf / 2 - lip['len']
     r = min(1.0, 0.4 * lip['inset'])
     outline = unary_union([body, full.difference(box(-xs, -W, xs, W))])
@@ -569,11 +570,12 @@ def fig_tray_lips_top(S, g):
     lips = outline.difference(body)
     fg.geom(body, 'tray')
     fg.geom(lips, 'comp')
-    fg.dim((-Lf / 2, W / 2), (-xs, W / 2), -14, 'lip %.0f%%' % S['tray_lip_len'])
-    fg.dim((xs, W / 2), (Lf / 2, W / 2), -14, 'lip %.0f%%' % S['tray_lip_len'])
-    fg.text(0, 0, 'tray body (front/back set in %g)' % lip['inset'], 'middle', 12)
-    fg.text(0, -W / 2 - 4, 'latch side', 'middle', 11, '#555')
-    fg.text(0, W / 2 + 9, 'hinge side', 'middle', 11, '#555')
+    pct = round(100 * lip['len'] / Lf)
+    fg.dim((-Lf / 2, -W / 2), (-xs, -W / 2), 14, 'lip %d%%' % pct)
+    fg.dim((xs, -W / 2), (Lf / 2, -W / 2), 14, 'lip %d%%' % pct)
+    fg.text(0, 0, 'tray body (front set in %g, back full width)' % lip['inset'], 'middle', 12)
+    fg.text(0, -W / 2 - 3, 'latch side (front)', 'middle', 11, '#555')
+    fg.text(0, W / 2 + 4, 'hinge side (back, full width)', 'middle', 11, '#555')
     fg.save('tray_lips_top.svg', 'Tray lips — footprint from above')
 
 
