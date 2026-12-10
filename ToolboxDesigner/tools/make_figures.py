@@ -231,7 +231,7 @@ def latch_geom(S, g):
     arc = lambda r, a0, a1, n=40: [(-r * math.sin(a0 + (a1 - a0) * i / n), r * math.cos(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
     sector = Polygon(arc(ro, 0, a) + arc(ri, a, 0))          # band the bolt travels through when opening
     slot = unary_union([sector, circ(0, s, rb)])            # + the seat; the step at ri is the snap
-    body = body.difference(slot).difference(circ(0, 0, hw['hole'] / 2))
+    body = body.difference(slot).difference(circ(0, 0, hw['hole_l'] / 2))
     # latch frame (u outward, v up from pivot) -> section (y, z): y = -(yp + u), z = zP + v
     return affinity.affine_transform(body, [-1, 0, 0, 1, -yp, zP])
 
