@@ -81,7 +81,8 @@ dimension here is free, in mm.</div>
 <b>Compartments</b> and <b>Layout</b>. The <b>Fit</b> box at the bottom updates as you type and tells you the outside size,
 the base/lid split, bolt count, and anything that will not fit.</p>
 <p><b>Build preview once</b> (on every tab) builds the model so you can look at it. Nothing redraws while you edit;
-the preview disappears on your next change. <b>OK</b> builds for real and replaces the previous toolbox in the design.</p>
+the preview disappears on your next change. <b>OK</b> builds for real and replaces the previous toolbox in the design.
+The Layout tab also has <b>Preview base only</b> and <b>Preview tray only</b>, which build just that part so you can check a layout quickly.</p>
 
 <div class="fig"><svg viewBox="0 0 680 230">
   <!-- exploded side view -->
@@ -215,7 +216,9 @@ shallower boxes need more inset: the overlap grows roughly as (tray height above
 <div class="fig"><img src="figures/tray_lips.svg" alt="tray lips section"><img src="figures/tray_lips_top.svg" alt="tray lips plan"><div class="cap">True scale, default settings. Left: section through a lip on the latch side, with the arc the lid's lowest inner edge sweeps when opening. Right: the tray footprint from above, lips darker.</div></div>
 
 <h2 id="layout">Layout editor</h2>
-<p>The <b>Layout</b> tab holds the editor. Pick <b>Base</b> or <b>Tray</b> at the top. Each one starts as a single compartment.</p>
+<p>The <b>Layout</b> tab holds the editor. Pick <b>Base</b> or <b>Tray</b> at the top. Each one starts as a single compartment.
+Under the editor are the <a href="#labels">label settings</a> shared by every compartment, and the tab's
+<b>Preview base only</b> / <b>Preview tray only</b> buttons build just that part.</p>
 <div class="fig"><svg viewBox="0 0 680 140">
   <rect class="comp" x="20" y="30" width="150" height="90" rx="6"/>
   <text class="t" x="95" y="20" text-anchor="middle">start: one compartment</text>
@@ -231,7 +234,7 @@ shallower boxes need more inset: the overlap grows roughly as (tray height above
 <table>
 <tr><th>Action</th><th>How</th></tr>
 <tr><td>Select</td><td>Click a compartment. Its size in mm is shown under the picture (inside the walls and dividers).</td></tr>
-<tr><td>Resize</td><td>Type a new width or depth next to <b>Selected</b> and press Enter. The divider beside the compartment (right or front side first) moves, and so does every compartment along that divider. Greyed-out sizes span the whole tray; split first. Neighbours can't go under 5 mm.</td></tr>
+<tr><td>Resize</td><td>Type a new width and/or depth next to <b>Selected</b>, then click <b>&#x23CE;</b> (or press Enter in the box). The divider beside the compartment (right or front side first) moves, and so does every compartment along that divider. Greyed-out sizes span the whole tray; split first. Neighbours can't go under 5 mm.</td></tr>
 <tr><td>Split</td><td><b>Vertical</b> puts dividers front-to-back, making side-by-side compartments. <b>Horizontal</b> puts dividers side-to-side, making front and back compartments. “into” sets how many (2–6).</td></tr>
 <tr><td>Merge</td><td>Drag from one compartment to another. Everything inside the dashed rectangle becomes one compartment; the rectangle grows to take in any compartment it only partly covers.</td></tr>
 <tr><td>Reset</td><td>Back to a single compartment.</td></tr>
@@ -241,11 +244,12 @@ shallower boxes need more inset: the overlap grows roughly as (tray height above
 
 <!-- ================================================================== -->
 <h2 id="labels">Labels</h2>
-<p>Each compartment can have one label: <b>None</b>, <b>Offset tab</b> or <b>Floor</b>. The sketches are sections through the
+<p>Each compartment can have one label: <b>None</b>, <b>Offset tab</b> or <b>Floor</b>, chosen in the layout editor with its text.
+The settings below apply to every label and sit on the Layout tab under the editor. The sketches are sections through the
 back wall of a compartment (the back is on the right).</p>
 <div class="fig"><img src="figures/labels.svg" alt="labels"></div>
 <table>
-<tr><th>Setting (Labels group)</th><th>What it does</th></tr>
+<tr><th>Label settings (Layout tab, under the editor)</th><th>What it does</th></tr>
 <tr><td>Tab position / Tab width</td><td>Width of the tab (0 = the full compartment width) and whether it sits left, center or right.</td></tr>
 <tr><td>Tab depth / thickness</td><td>How far the tab reaches forward off the back wall, and the thickness of its flat top. Tabs shrink to fit shallow or short compartments; below 5 mm they are skipped, with a note.</td></tr>
 <tr><td>Offset tab drop</td><td>How far the tab sits below the top (1 mm). The letters are raised by the same amount, so they always finish flush.</td></tr>
