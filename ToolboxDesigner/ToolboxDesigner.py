@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.8.9'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.9.0'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -26,6 +26,8 @@ LABEL_STYLES = ['none', 'offset', 'floor']
 HANDLE_NAMES = {'none': 'None', 'center': 'Center', 'notches': 'Notches'}
 LID_STYLES = ['engrave', 'inlay']
 TAB_ALIGNS = ['center', 'left', 'right']
+TAB_ALIGN_NAMES = {'center': 'Center', 'left': 'Left', 'right': 'Right'}
+HANDLE_EXT_NAMES = {'half': 'Half tray head room', 'full': 'Full height'}
 SEALS = ['tongue', 'gasket', 'none']
 SEAL_NAMES = {'tongue': 'Tongue & groove', 'gasket': 'Gasket (TPU)', 'none': 'None (flat)'}
 BOLTS = {'M2.5': 2.5, 'M3': 3.0, 'M4': 4.0, 'M5': 5.0}
@@ -34,20 +36,22 @@ EPS = 1e-4
 DEFAULTS = {
     # box
     'size_x': 163.4, 'size_y': 100.4, 'size_z': 54.8, 'fit_height': 1,
-    'corner_R': 7.0, 'wall': 2.0, 'floor': 2.0, 'lid_base_ratio': 1.0, 'stack_clear': 0.6,
+    'corner_R': 7.0, 'wall': 2.0, 'floor': 2.0,
     'rim_ext': 2.0, 'rim_h': 3.0, 'chamfer': 2.0,
     'seal': 'tongue', 'groove_r': 1.0, 'tongue_r': 0.8,
     'gasket_w': 2.0, 'gasket_d': 1.5, 'gasket_squish': 0.4, 'gasket_clear': 0.15,
     # hardware: bolt size + length, everything else derived
     'hw_count': 0, 'hw_inset': 12.0, 'bolt_d': 3.0, 'bolt_len': 30.0,
     'make_latch': 1, 'latch_snap': 0.2, 'latch_tab': 7.0,
-    # base compartments (fused into the base) + one removable tray
-    'base_on': 1, 'base_h': 22.0, 'base_layout': '',
-    'tray_on': 1, 'tray_h': 17.4, 'tray_layout': '',
+    'hinge_h': 27.4,          # seam / hinge pin height above the bottom of the base
+    # base compartment (always there, fused into the base) + an optional removable tray.
+    # Heights stack: floor + base ribs + base head room + tray + tray head room + lid top
+    'base_h': 22.0, 'base_head': 0.0, 'base_layout': '',
+    'tray_on': 1, 'tray_h': 17.4, 'tray_head': 11.4, 'tray_layout': '',
     # tray lips (X1/P1 style): the tray's front (latch-side) wall is set in so the opening lid clears it;
     # short full-width lips at the bottom of each end of that wall locate the tray in the box
     'tray_lip': 1, 'tray_lip_inset': 2.0,
-    'handle': 'center', 'handle_auto': 1, 'handle_h': 10.0,
+    'handle': 'center', 'handle_ext': 'full',
     # walls
     'tray_clear': 0.2, 'comp_wall': 1.6, 'comp_div': 1.2, 'tray_floor': 1.2,
     'pocket_r': 3.0, 'scoop_r': 3.0, 'handle_t': 4.0, 'handle_len': 40.0,
@@ -65,20 +69,20 @@ DEFAULTS = {
 # numeric settings mirrored to Fusion User Parameters (key -> unit)
 PARAM_KEYS = {
     'size_x': 'mm', 'size_y': 'mm', 'size_z': 'mm', 'fit_height': '',
-    'corner_R': 'mm', 'wall': 'mm', 'floor': 'mm', 'lid_base_ratio': '', 'stack_clear': 'mm',
+    'corner_R': 'mm', 'wall': 'mm', 'floor': 'mm',
     'rim_ext': 'mm', 'rim_h': 'mm', 'chamfer': 'mm', 'groove_r': 'mm', 'tongue_r': 'mm',
     'gasket_w': 'mm', 'gasket_d': 'mm', 'gasket_squish': 'mm', 'gasket_clear': 'mm',
     'hw_count': '', 'hw_inset': 'mm', 'bolt_d': 'mm', 'bolt_len': 'mm',
-    'make_latch': '', 'latch_snap': 'mm', 'latch_tab': 'mm',
-    'base_on': '', 'base_h': 'mm', 'tray_on': '', 'tray_h': 'mm',
-    'tray_lip': '', 'tray_lip_inset': 'mm', 'handle_auto': '', 'handle_h': 'mm',
+    'make_latch': '', 'latch_snap': 'mm', 'latch_tab': 'mm', 'hinge_h': 'mm',
+    'base_h': 'mm', 'base_head': 'mm', 'tray_on': '', 'tray_h': 'mm', 'tray_head': 'mm',
+    'tray_lip': '', 'tray_lip_inset': 'mm',
     'tray_clear': 'mm', 'comp_wall': 'mm', 'comp_div': 'mm', 'tray_floor': 'mm',
     'pocket_r': 'mm', 'scoop_r': 'mm', 'handle_t': 'mm', 'handle_len': 'mm',
     'tab_w': 'mm', 'tab_depth': 'mm', 'tab_thick': 'mm', 'tab_drop': 'mm',
     'label_h': 'mm', 'label_depth': 'mm',
     'lid_label': '', 'lid_bold': '', 'lid_underline': '', 'lid_text_h': 'mm', 'lid_x': 'mm', 'lid_y': 'mm', 'lid_rot': '', 'lid_depth': 'mm',
 }
-INT_KEYS = {'lid_label', 'lid_bold', 'lid_underline', 'fit_height', 'hw_count', 'make_latch', 'base_on', 'tray_on', 'handle_auto', 'tray_lip'}
+INT_KEYS = {'lid_label', 'lid_bold', 'lid_underline', 'fit_height', 'hw_count', 'make_latch', 'tray_on', 'tray_lip'}
 
 
 class TBError(Exception):
@@ -199,8 +203,9 @@ def lid_swing_check(S, g, tr, W):
                      'the height (Lid : Base ratio) or lower the tray.' % (tr['z0'] + lip['h'] - seam))
 
 
-def section_geo(S, kind, z0, h, layout, W):
-    """Pocket rectangles (mm) for the base compartments or the tray."""
+def section_geo(S, kind, z0, h, layout, W, head=0.0):
+    """Pocket rectangles (mm) for the base compartments or the tray. Base only: head = head room above the
+    ribs, where the outer walls carry on up (so the tray sits on them); h = 0 means walls only, no ribs."""
     L, Wd, R, t = S['size_x'], S['size_y'], S['corner_R'], S['wall']
     if kind == 'base':
         Lf, Wf, Rf = L - 2 * t, Wd - 2 * t, R - t
@@ -221,7 +226,7 @@ def section_geo(S, kind, z0, h, layout, W):
     full = h - fl
     name = 'Base' if kind == 'base' else 'Tray'
     try:
-        comps = parse_layout(layout)
+        comps = parse_layout(layout) if h > 0 else []
     except TBError as ex:
         raise TBError('%s: %s' % (name, ex))
     pockets = []
@@ -248,7 +253,8 @@ def section_geo(S, kind, z0, h, layout, W):
         if txt and style == 'none':
             W.append('%s: label text needs a label style, skipped.' % tag)
     sec = {'kind': kind, 'name': name, 'z0': z0, 'h': h, 'top': z0 + h, 'Lf': Lf, 'Wf': Wf, 'Rf': Rf,
-           'floor': fl, 'full': full, 'pockets': pockets, 'Ain': Ain, 'Bin': Bin, 'yc': yc, 'lip': lip}
+           'floor': fl, 'full': full, 'pockets': pockets, 'Ain': Ain, 'Bin': Bin, 'yc': yc, 'lip': lip,
+           'head': head, 'wall_top': z0 + h + head}
     sec['ribs_v'], sec['ribs_h'] = divider_ribs(comps, xin0, Ain, yin1, Bin)
     return sec
 
@@ -307,57 +313,80 @@ def compute(S):
     if hw['mid'] < 8:
         raise TBError('Bolt too short: M%g x %g leaves %.1f mm for the lid knuckle (min 8)'
                       % (hw['d'], hw['span'], hw['mid']))
-    base_on, tray_on = int(S['base_on']), int(S['tray_on'])
-    hs = S['base_h'] if base_on else 0.0
-    ht = S['tray_h'] if tray_on else 0.0
-    if base_on and hs < 4:
-        raise TBError('Base compartments must be at least 4 mm tall')
+    tray_on = int(S['tray_on'])
+    hs = max(S['base_h'], 0.0)                         # base rib height (0 = no ribs)
+    hh = max(S['base_head'], 0.0)                      # base head room above the ribs
+    ht = S['tray_h'] if tray_on else 0.0               # tray rib height (whole tray, floor included)
+    th = max(S['tray_head'], 0.0) if tray_on else 0.0  # tray head room (tray top to lid ceiling)
+    if 0 < hs < 4:
+        raise TBError('Base rib height must be 0 (no ribs) or at least 4 mm')
     if tray_on and ht < S['tray_floor'] + 3:
-        raise TBError('Tray is too shallow')
-    handle_extra = 0.0
-    if tray_on and S['handle'] == 'center':
-        handle_extra = 10.0 if S['handle_auto'] else S['handle_h']
-    stack = hs + ht
-    clear = S['stack_clear'] if tray_on else 0.0     # headroom only matters above a tray
-    g['clear'] = clear
-    need = stack + handle_extra + clear
+        raise TBError('Tray rib height is too small for the tray floor (min %.1f mm)' % (S['tray_floor'] + 3))
+    stack = hs + hh + ht
+    need = stack + th
+    g['clear'] = th
 
     # total closed height (outer, without knuckles): typed, or fitted to the contents
-    H = need + 2 * f if int(S['fit_height']) else S['size_z']
-    g['H_need'] = round(need + 2 * f, 2)
-    r = max(0.05, S['lid_base_ratio'])
-    Hb = round(max(H / (1 + r), f + hs), 2)                   # lid : base = r : 1   # base must hold its compartments
-    Hl = round(H - Hb, 2)
+    H_need = round(need + 2 * f, 2)
+    g['H_need'] = H_need
+    parts_txt = 'base ribs %g + base head room %g' % (hs, hh)
+    if tray_on:
+        parts_txt += ' + tray %g + tray head room %g' % (ht, th)
+    parts_txt += ' + floor and lid top %g' % (2 * f)
+    if int(S['fit_height']):
+        H = H_need
+    else:
+        H = S['size_z']
+        if H < H_need - 0.05:
+            raise TBError('The contents need %.1f mm (%s) but Height is %.1f mm. Check your measurements or tick '
+                          '"Height generated automatically from contents".' % (H_need, parts_txt, H))
+        if H > H_need + 0.05:
+            W.append('Height %.1f mm is %.1f mm more than the contents need (%s = %.1f). Check your measurements or '
+                     'tick "Height generated automatically from contents"; the extra space goes above the %s.'
+                     % (H, H - H_need, parts_txt, H_need, 'tray' if tray_on else 'base'))
+
+    # hinge height = where the base meets the lid (the seam), set on the Hinge / Latch tab
+    Hb = round(S['hinge_h'], 2)
     hmin = round(max(16.0, 4.7 * hw['kr']), 1)
-    if Hb < hmin or Hl < hmin:
-        Hb, Hl = max(Hb, hmin), max(Hl, hmin)
-        W.append('Base/lid raised to the %.0f mm minimum needed for the hinges and latches.' % hmin)
+    if int(S['fit_height']) and H < Hb + hmin:
+        W.append('Height raised to %.1f mm so the lid is tall enough for the hinges and latches; the extra %.1f mm '
+                 'goes above the %s.' % (Hb + hmin, Hb + hmin - H, 'tray' if tray_on else 'base'))
+        H = Hb + hmin
+    Hl = round(H - Hb, 2)
+    if Hb < hmin:
+        raise TBError('Hinge height %.1f mm is below the %.0f mm the hinges and latches need.' % (Hb, hmin))
+    if Hl < hmin:
+        raise TBError('Hinge height %.1f mm leaves the lid %.1f mm tall; the hinges and latches need %.0f mm. '
+                      'Lower Hinge height to %.1f mm or less, or make the box taller.' % (Hb, Hl, hmin, H - hmin))
+    base_top = f + hs + (hh if tray_on else 0.0)       # base walls only rise into the head room for a tray
+    if base_top > Hb + 1e-6:
+        raise TBError('The base %s reach %.1f mm but Hinge height is %.1f mm. Raise Hinge height (Hinge / Latch '
+                      'tab) to at least %.1f mm or lower the base.'
+                      % ('ribs and head room' if tray_on and hh > 0 else 'ribs', base_top, Hb, base_top))
     g.update(Hb=Hb, Hl=Hl, H=Hb + Hl)
-    interior = Hb + Hl - 2 * f
     g['ceiling'] = Hb + Hl - f
-    if stack + clear > interior + 1e-6:
-        raise TBError('Compartments + tray need %.1f mm inside but Height %.1f only gives %.1f mm. '
-                      'Set Height to at least %.1f or tick "Height generated automatically".'
-                      % (stack + clear, H, interior, stack + clear + 2 * f))
     if S['seal'] == 'gasket':
         if S['gasket_w'] > t + e - 1.6:
             raise TBError('Gasket width %.1f leaves less than 0.8 mm of rim each side (max %.1f)'
                           % (S['gasket_w'], t + e - 1.6))
         if S['gasket_d'] > S['rim_h'] + e - 0.5:
             raise TBError('Gasket channel too deep for the rim (max %.1f)' % (S['rim_h'] + e - 0.5))
-    if base_on and hs > Hb - f + 1e-6:
-        W.append('Base compartments (%.1f mm) rise above the base rim (%.1f mm deep).' % (hs, Hb - f))
 
     g['sections'] = []
-    if base_on:
-        g['sections'].append(section_geo(S, 'base', f, hs, S['base_layout'], W))
+    if hs > 0 or (tray_on and hh > 0):
+        g['sections'].append(section_geo(S, 'base', f, hs, S['base_layout'], W, hh if tray_on else 0.0))
     if tray_on:
-        tr = section_geo(S, 'tray', f + hs, ht, S['tray_layout'], W)
+        tr = section_geo(S, 'tray', f + hs + hh, ht, S['tray_layout'], W)
         tr['handle'] = S['handle']
         if S['handle'] == 'center':
-            tr['handle_top'] = g['ceiling'] - 0.5 if S['handle_auto'] else tr['top'] + S['handle_h']
-            if tr['handle_top'] > g['ceiling'] - 0.2:
-                raise TBError('Tray handle hits the lid (top %.1f > ceiling %.1f)' % (tr['handle_top'], g['ceiling']))
+            room = g['ceiling'] - tr['top']
+            if room < 1.0:
+                tr['handle_top'] = tr['top']
+                W.append('Tray head room is %.1f mm, so the handle can\'t stick up above the tray.' % room)
+            elif S['handle_ext'] == 'half':
+                tr['handle_top'] = tr['top'] + room / 2
+            else:
+                tr['handle_top'] = g['ceiling'] - 0.5      # just under the lid: a closed lid holds the tray down
             tr['handle_axis'], tr['handle_pos'], tr['handle_c'], tr['handle_len'] = place_handle(tr, S['handle_len'])
         g['sections'].append(tr)
     g['stack'] = stack
@@ -416,11 +445,12 @@ def summary_text(S, g):
     n = len(g['units'])
     parts = []
     for sec in g['sections']:
-        parts.append('%s %.1f mm (%d)' % (sec['name'].lower(), sec['h'], len(sec['pockets'])))
+        parts.append('%s %.1f mm (%d)%s' % (sec['name'].lower(), sec['h'], len(sec['pockets']),
+                                            ' + head room %g' % sec['head'] if sec.get('head') else ''))
     lines = [
         'Toolbox Designer v%s' % VERSION,
         'Outer: %.1f x %.1f x %.1f mm (with hinges)' % (ox, oy, oz),
-        'Base %.1f + Lid %.1f = %.1f | interior %.1f mm' % (g['Hb'], g['Hl'], g['H'], g['H'] - 2 * S['floor']),
+        'Base %.1f (hinge) + Lid %.1f = %.1f | interior %.1f mm' % (g['Hb'], g['Hl'], g['H'], g['H'] - 2 * S['floor']),
         'Stack: %s' % (' + '.join(parts) if parts else 'empty box'),
     ]
     for sec in g['sections']:
@@ -1165,8 +1195,16 @@ def build_section(comp, S, g, sec, base_body, warn):
     if sec['kind'] == 'base':
         Pen(sk, xy_map(0)).rrect(0, 0, Lf + 0.4, Wf + 0.4, Rf + 0.2)   # overlaps the shell walls
         done(sk)
-        blk = extrude(comp, sk, sk.profiles.item(0), h, OP_JOIN, (0, 0, 1), base_body, start=z0)
+        head = sec.get('head', 0.0)
+        blk = extrude(comp, sk, sk.profiles.item(0), h + head, OP_JOIN, (0, 0, 1), base_body, start=z0)
         body = base_body
+        if head > 0:
+            # head room: the outer walls (tray ledge) carry on up; everything inside drops back to rib height
+            cw = S['comp_wall']
+            skh = new_sketch(comp, blk.endFaces.item(0), 'base head room')
+            Pen(skh, xy_map(z0 + h + head)).rrect(0, 0, Lf - 2 * cw, Wf - 2 * cw, max(Rf - cw, 0.5))
+            done(skh)
+            blk = extrude(comp, skh, skh.profiles.item(0), head, OP_CUT, (0, 0, -1), body)
     elif sec.get('lip'):
         # X1/P1-style lips: full-footprint base for the lip height, the middle of the front cut back to the
         # body line, then the body (front set in, back full width) on top. All sketches on XY, offset starts.
@@ -1198,7 +1236,7 @@ def build_section(comp, S, g, sec, base_body, warn):
         blk = extrude(comp, sk, sk.profiles.item(0), h, OP_NEW, (0, 0, 1), start=z0)
         body = blk.bodies.item(0)
         body.name = 'Tray'
-    top_face = blk.endFaces.item(0)
+    top_face = blk.endFaces.item(0) if blk.endFaces.count else None
 
     # pockets: one sketch per depth on the block's top face (all made before any cut), one cut + one fillet each
     groups = {}
@@ -1231,6 +1269,13 @@ def build_section(comp, S, g, sec, base_body, warn):
                 edges += face_edges(cut.endFaces.item(i), outer_only=False)
             if not try_fillet(comp, edges, rs):
                 warn.append('%s: floor fillet (%.1f mm, depth %g) failed, left square.' % (sec['name'], rs, dep))
+    if sec['kind'] == 'base' and sec.get('head', 0) > 0 and sec['pockets'] and len(sec['pockets']) > 1:
+        # head room: round the inside corner where each divider top meets the taller outer wall
+        zt_ = top / 10.0
+        joints = crease_edges(body, _edges(body), convex_only=False, concave_only=True,
+                              keep=lambda e, m: abs(m.z - zt_) < 0.02)
+        if not try_fillet(comp, joints, min(1.0, S['comp_div'])):
+            warn.append('Base: divider-to-wall fillets in the head room failed, left square.')
 
     # offset label tabs: sunk `tab_drop` below the top; one profile sketch per distinct tab shape,
     # placed per compartment with an offset extrude
@@ -1604,9 +1649,10 @@ TIPS = {
     'size_z': ('Height (Z)', 'Outside height of the closed box, base floor to lid top (hinge knuckles not included). '
                'Greyed out while "Height generated automatically from contents" is ticked.'),
     'fit_height': ('Height generated automatically from contents',
-                   'Ticked: Height is calculated for you = base compartments + tray + handle + headroom + '
-                   'floor and lid thickness, so the box is exactly tall enough. Unticked: you type the Height, '
-                   'and you get an error if the contents do not fit. See Help > Height.'),
+                   'Ticked: Height is calculated for you = floor + base ribs + base head room + tray + tray head '
+                   'room + lid top, so the box is exactly tall enough. Unticked: you type the Height; if the '
+                   'contents add up to something different you get a warning (or an error if they don\'t fit). '
+                   'See Help > Height.'),
     'seal': ('Seal', 'How the lid seals to the base. Tongue & groove: printed bead on the lid into a groove in the '
              'base. Gasket (TPU): a channel in the base rim plus a separate ring you print in TPU. None: flat rims.'),
     'lid_label': ('Lid label', 'Text on the outside of the lid top. Drag it in the preview below to place it.'),
@@ -1619,9 +1665,9 @@ TIPS = {
                   'you can print the letters in another filament.'),
     'lid_depth': ('Depth', 'How deep the letters are cut into the lid top.'),
     'gasket_squish': ('Gasket squish', 'How far the gasket stands above the rim; the lid compresses it by this much.'),
-    'lid_base_ratio': ('Lid : Base ratio', 'Lid height relative to base height. 1 = equal halves, 0.5 = lid half as '
-                       'tall as the base. The base is never made shallower than its compartments.'),
-    'stack_clear': ('Headroom', 'Extra space above the tray handle so the lid closes freely.'),
+    'hinge_h': ('Hinge height', 'Height of the hinge pin above the bottom of the base. This is where the base '
+                'meets the lid (the seam), so it sets how tall the base and lid each are. It must be at least as '
+                'high as the base ribs (plus base head room when there is a tray).'),
     'wall': ('External wall thickness', 'Thickness of the outside walls of the base and lid.'),
     'floor': ('Floor / lid top thickness', 'Thickness of the base floor and of the lid top.'),
     'hw_count': ('Hinge/Latch count', 'Number of hinges along the back (same number of latches on the front). '
@@ -1631,19 +1677,26 @@ TIPS = {
                  '3 bolts per hinge/latch pair.'),
     'latch_snap': ('Latch snap', 'How much the latch hook pinches the bolt before clicking over. More = firmer.'),
     'latch_tab': ('Latch thumb tab', 'Length of the lever above the hook that you flick to open the latch.'),
-    'base_on': ('Base compartments', 'Pockets built into the base itself (not removable). The tray rests on top of them.'),
-    'base_h': ('Base compartment height', 'Height of the built-in dividers above the base floor.'),
-    'tray_on': ('Removable tray', 'One lift-out tray sitting on top of the base compartments.'),
-    'preview_base': ('Preview base only', 'Builds just the base and its compartments, so you can check a layout '
+    'base_h': ('Base rib height', 'Height of the base dividers (ribs) above the base floor. 0 = no ribs.'),
+    'base_head': ('Base head room (optional)', 'Space between the top of the base ribs and the bottom of the tray. '
+                  'The base\'s outer walls carry on up to this height so the tray sits on them. Without a tray '
+                  'it is simply open space above the ribs.'),
+    'tray_on': ('Tray compartment', 'One lift-out tray sitting above the base compartment.'),
+    'tray_h': ('Tray rib height', 'Height of the tray from its bottom to the top of its walls and dividers '
+               '(the tray floor is included).'),
+    'tray_head': ('Tray head room', 'Space between the top of the tray and the inside of the lid.'),
+    'handle_ext': ('Extend handle', 'How far the centre handle sticks up into the tray head room. Half tray head '
+                   'room: halfway to the lid. Full height: just under the lid, so a closed lid holds the tray down.'),
+    'preview_once4': ('Complete', 'Builds the whole toolbox once so you can look at it.'),
+    'preview_base': ('Base only', 'Builds just the base and its compartments, so you can check a layout '
                      'without waiting for the lid, latches and tray. Nothing is kept until you press OK.'),
-    'preview_tray': ('Preview tray only', 'Builds just the removable tray, so you can check its layout quickly. '
+    'preview_tray': ('Tray only', 'Builds just the removable tray, so you can check its layout quickly. '
                      'Nothing is kept until you press OK.'),
     'tray_lip': ('Tray lips', 'X1/P1 style: the tray\'s front (latch-side) wall is set in so the lid clears it as '
                  'it swings open, and short full-width lips (3.4 mm tall, outer 20% at each end) keep the tray '
                  'located in the box. The back stays full width: on the hinge side the lid moves away from the tray.'),
     'tray_lip_inset': ('Lip inset (see "Fit" below)', 'How far the tray\'s front wall is set in from the lips. The Fit box shows how '
                        'much the opening lid clears the tray by, or the inset needed if it would hit.'),
-    'handle_auto': ('Extend handle to lid', 'Handle stops just under the lid so a closed lid holds the tray down.'),
     'tab_w': ('Tab width', 'Width of Tab / Offset tab labels. 0 = full compartment width. Angled tabs are always full width.'),
     'tab_drop': ('Offset tab drop', 'How far an Offset tab sits below the top of the compartment. Its letters are '
                  'raised by the same amount (as a separate body for a second colour), so they finish flush.'),
@@ -1742,6 +1795,39 @@ def _add_value(parent, id_, name, mm):
     return _tip(parent.addValueInput(id_, name, 'mm', adsk.core.ValueInput.createByReal(cm(mm))), id_)
 
 
+def _named_dropdown(parent, id_, name, names, sel):
+    """Dropdown showing names.values(); read back with _named_value."""
+    dd = parent.addDropDownCommandInput(id_, name, adsk.core.DropDownStyles.TextListDropDownStyle)
+    for k, nm in names.items():
+        dd.listItems.add(nm, k == sel)
+    return _tip(dd, id_)
+
+
+def _named_value(ci, names, default):
+    it = ci.selectedItem if ci else None
+    return {v: k for k, v in names.items()}.get(it.name, default) if it else default
+
+
+def _preview_row(parent):
+    """'Build preview once:  Complete | Base only | Tray only' on one row (Layout tab)."""
+    try:
+        tbl = parent.addTableCommandInput('preview_row', 'Build preview once', 4, '3:2:2:2')
+        tbl.tablePresentationStyle = adsk.core.TablePresentationStyles.transparentBackgroundTablePresentationStyle
+        tbl.hasGrid = False
+        tbl.minimumVisibleRows = 1
+        tbl.maximumVisibleRows = 1
+        ci = tbl.commandInputs
+        tbl.addCommandInput(ci.addTextBoxCommandInput('preview_lbl', '', 'Build preview once:', 1, True), 0, 0)
+        for col, (id_, nm) in enumerate((('preview_once4', 'Complete'), ('preview_base', 'Base only'),
+                                         ('preview_tray', 'Tray only')), 1):
+            tbl.addCommandInput(_tip(ci.addBoolValueInput(id_, nm, False, '', False), id_), 0, col)
+    except Exception:
+        # older Fusion without tables: plain rows
+        for id_, nm in (('preview_once4', 'Build preview once: Complete'), ('preview_base', 'Base only'),
+                        ('preview_tray', 'Tray only')):
+            _tip(parent.addBoolValueInput(id_, nm, False, '', False), id_)
+
+
 def _dropdown(parent, id_, name, options, sel):
     dd = parent.addDropDownCommandInput(id_, name, adsk.core.DropDownStyles.TextListDropDownStyle)
     for o in options:
@@ -1779,8 +1865,6 @@ def build_dialog(inputs, S):
     _add_value(tb, 'size_y', 'Depth (Y, hinge to latch)', S['size_y'])
     _add_value(tb, 'size_z', 'Height (Z, closed)', S['size_z'])
     _check(tb, 'fit_height', 'Height generated automatically from contents', S['fit_height'])
-    _tip(tb.addFloatSpinnerCommandInput('lid_base_ratio', 'Lid : Base ratio', '', 0.25, 4.0, 0.05, S['lid_base_ratio']), 'lid_base_ratio')
-    _add_value(tb, 'stack_clear', 'Headroom', S['stack_clear'])
     for k, nm in BOX_VALUES:
         _add_value(tb, k, nm, S[k])
     rim = tb.addGroupCommandInput('grp_rim', 'Rim / seal')
@@ -1797,6 +1881,7 @@ def build_dialog(inputs, S):
     th = inputs.addTabCommandInput('tab_hw', 'Hinge / Latch').children
     _top_buttons(th, 2)
     _tip(th.addIntegerSpinnerCommandInput('hw_count', 'Hinge/Latch count (0 = auto)', 0, 6, 1, int(S['hw_count'])), 'hw_count')
+    _add_value(th, 'hinge_h', 'Hinge height', S['hinge_h'])
     _add_value(th, 'hw_inset', 'Inset from ends', S['hw_inset'])
     _dropdown(th, 'bolt', 'Bolt', list(BOLTS.keys()), bolt_name(S['bolt_d']))
     _add_value(th, 'bolt_len', 'Bolt length', S['bolt_len'])
@@ -1807,17 +1892,18 @@ def build_dialog(inputs, S):
 
     tc = inputs.addTabCommandInput('tab_comp', 'Compartments').children
     _top_buttons(tc, 3)
-    _check(tc, 'base_on', 'Base compartments', S['base_on'])
-    _add_value(tc, 'base_h', 'Base compartment height', S['base_h'])
-    _check(tc, 'tray_on', 'Removable tray', S['tray_on'])
-    _add_value(tc, 'tray_h', 'Tray height', S['tray_h'])
-    _check(tc, 'tray_lip', 'Tray lips (lid clearance)', S['tray_lip'])
-    _add_value(tc, 'tray_lip_inset', 'Lip inset (see "Fit" below)', S['tray_lip_inset'])
+    tc.addTextBoxCommandInput('base_title', '', '<b>Base compartment</b>', 1, True)
+    _add_value(tc, 'base_h', 'Base rib height', S['base_h'])
+    _add_value(tc, 'base_head', 'Base head room (optional)', S['base_head'])
+    _check(tc, 'tray_on', 'Tray compartment', S['tray_on'])
+    _add_value(tc, 'tray_h', 'Tray rib height', S['tray_h'])
+    _add_value(tc, 'tray_head', 'Tray head room', S['tray_head'])
     dd = tc.addDropDownCommandInput('handle', 'Tray handle', adsk.core.DropDownStyles.TextListDropDownStyle)
     for k in HANDLE_STYLES:
         dd.listItems.add(HANDLE_NAMES[k], k == S['handle'])
-    _check(tc, 'handle_auto', 'Extend handle to lid', S['handle_auto'])
-    _add_value(tc, 'handle_h', 'Handle above tray', S['handle_h'])
+    _named_dropdown(tc, 'handle_ext', 'Extend handle', HANDLE_EXT_NAMES, S['handle_ext'])
+    _check(tc, 'tray_lip', 'Tray lips (lid clearance)', S['tray_lip'])
+    _add_value(tc, 'tray_lip_inset', 'Lip inset (see "Fit" below)', S['tray_lip_inset'])
     wl = tc.addGroupCommandInput('grp_walls', 'Walls / fillets')
     wl.isExpanded = False
     for k, nm in WALL_VALUES:
@@ -1827,9 +1913,8 @@ def build_dialog(inputs, S):
     # the compartment editor lives alone on its own tab (browser panels and collapsible groups
     # on the same tab break Fusion's dialog layout)
     tl = inputs.addTabCommandInput('tab_layout', 'Layout').children
-    _top_buttons(tl, 4)
-    _tip(tl.addBoolValueInput('preview_base', 'Preview base only', False, '', False), 'preview_base')
-    _tip(tl.addBoolValueInput('preview_tray', 'Preview tray only', False, '', False), 'preview_tray')
+    _preview_row(tl)
+    tl.addBoolValueInput('help_btn4', 'Help (wiki)', False, '', False)
     html = os.path.join(HERE, 'editor', 'editor.html').replace('\\', '/')
     editor_ok = True
     try:
@@ -1845,7 +1930,7 @@ def build_dialog(inputs, S):
     # label settings shared by every compartment (style + text are set per compartment in the editor);
     # plain inputs, not a group, because groups next to the browser panel break the layout
     tl.addTextBoxCommandInput('lbl_head', '', '<b>Label settings</b> (all compartments)', 1, True)
-    _dropdown(tl, 'tab_align', 'Tab position', TAB_ALIGNS, S['tab_align'])
+    _named_dropdown(tl, 'tab_align', 'Tab position', TAB_ALIGN_NAMES, S['tab_align'])
     for k, nm in LABEL_VALUES:
         _add_value(tl, k, nm, S[k])
     _font_dropdown(tl, 'font', 'Font', S['font'])
@@ -1896,7 +1981,8 @@ def read_dialog(inputs, base):
     S['bolt_d'] = BOLTS.get(val('bolt').selectedItem.name, 3.0)
     S['seal'] = {v: k for k, v in SEAL_NAMES.items()}.get(val('seal').selectedItem.name, 'tongue')
     S['handle'] = {v: k for k, v in HANDLE_NAMES.items()}.get(val('handle').selectedItem.name, 'none')
-    S['tab_align'] = val('tab_align').selectedItem.name
+    S['tab_align'] = _named_value(val('tab_align'), TAB_ALIGN_NAMES, 'center')
+    S['handle_ext'] = _named_value(val('handle_ext'), HANDLE_EXT_NAMES, 'full')
     S['font'] = val('font').selectedItem.name if val('font').selectedItem else 'Arial'
     S['lid_text'] = val('lid_text').value
     S['lid_font'] = val('lid_font').selectedItem.name if val('lid_font').selectedItem else 'Arial'
@@ -1912,7 +1998,7 @@ def editor_state(S):
     ct = S['tray_clear']
     secs = []
     for key, name, on, Lf, Wf, full in (
-            ('base', 'Base', S['base_on'], L - 2 * t, Wd - 2 * t, S['base_h']),
+            ('base', 'Base', S['base_h'] > 0, L - 2 * t, Wd - 2 * t, S['base_h']),
             ('tray', 'Tray', S['tray_on'], L - 2 * t - 2 * ct,
              Wd - 2 * t - 2 * ct - (S['tray_lip_inset'] if int(S['tray_lip']) else 0), S['tray_h'] - S['tray_floor'])):
         secs.append({'key': key, 'name': name, 'on': bool(on), 'L': Lf - 2 * cw, 'W': Wf - 2 * cw,
@@ -1957,20 +2043,14 @@ def refresh_dialog(inputs, push=True):
         v(k).isVisible = seal == 'gasket'
     fit = v('fit_height').value
     v('size_z').isEnabled = not fit
-    hc = v('stack_clear')
-    hc.isEnabled = tray
-    hc.tooltipDescription = TIPS['stack_clear'][1] if tray else 'Add tray to enable headroom spacing.'
     ls = v('lid_style')
     v('lid_style_info').text = (LID_STYLE_TIPS['inlay'] if ls.selectedItem.name.startswith('Inlay')
                                 else LID_STYLE_TIPS['engrave'])
-    v('base_h').isVisible = v('base_on').value
     centre = v('handle').selectedItem.name == HANDLE_NAMES['center']
-    v('tray_h').isVisible = tray
-    v('tray_lip').isVisible = tray
+    for k in ('tray_h', 'tray_head', 'handle', 'tray_lip'):
+        v(k).isVisible = tray
     v('tray_lip_inset').isVisible = tray and v('tray_lip').value
-    v('handle').isVisible = tray
-    v('handle_auto').isVisible = tray and centre
-    v('handle_h').isVisible = tray and centre and not v('handle_auto').value
+    v('handle_ext').isVisible = tray and centre
     S = None
     try:
         S = read_dialog(inputs, _state['S'])
@@ -2057,7 +2137,8 @@ class ChangedHandler(adsk.core.InputChangedEventHandler if HAVE_ADSK else object
         try:
             inputs = args.input.parentCommand.commandInputs
             iid = args.input.id
-            if iid in ('summary', 'summary2', 'hw_info', 'editor', 'lidview', 'lid_style_info', 'lbl_head'):
+            if iid in ('summary', 'summary2', 'hw_info', 'editor', 'lidview', 'lid_style_info', 'lbl_head',
+                       'base_title', 'preview_lbl', 'preview_row'):
                 return
             if iid == 'lid_center':
                 inputs.itemById('lid_x').value = 0.0
