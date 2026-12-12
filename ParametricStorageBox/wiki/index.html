@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Toolbox Designer — Wiki</title>
+<title>Parametric Storage Box — Wiki</title>
 <style>
   :root { --ink:#1f2933; --muted:#5b6672; --line:#d7dde3; --accent:#d9480f; --bg:#fbfbfa; }
   * { box-sizing: border-box; }
@@ -55,7 +55,7 @@
 </defs></svg>
 
 <nav>
-  <b>Toolbox Designer</b>
+  <b>Parametric Storage Box</b>
   <a href="#start">Getting started</a>
   <a href="#box">Box size</a>
   <a href="#height">Height (automatic)</a>
@@ -73,12 +73,12 @@
 </nav>
 
 <main>
-<h1 id="start">Toolbox Designer</h1>
+<h1 id="start">Parametric Storage Box</h1>
 <div class="sub">The geometry figures in this wiki are true scale, drawn by <code>tools/make_figures.py</code> from the add-in's own code at the default settings. A Fusion 360 add-in for a hinged, latched toolbox with built-in compartments and one lift-out tray.
 Borrowed from Gridfinity: compartments, label tabs and scoops. Not borrowed: Gridfinity's 42&nbsp;mm grid and sizes — every
 dimension here is free, in mm.</div>
 
-<p><b>Open it:</b> Solid › Create › <b>Toolbox Designer</b>. The dialog has four tabs: <b>Box</b>, <b>Hinge / Latch</b>,
+<p><b>Open it:</b> Solid › Create › <b>Parametric Storage Box</b>. The dialog has four tabs: <b>Box</b>, <b>Hinge / Latch</b>,
 <b>Compartments</b> and <b>Layout</b>. The <b>Fit</b> box at the bottom updates as you type and tells you the outside size,
 the base/lid split, bolt count, and anything that will not fit.</p>
 <p><b>Build preview once</b> (on every tab) builds the model so you can look at it. Nothing redraws while you edit;
@@ -323,7 +323,7 @@ pocket corners seen from above; the floor fillet (scoop) rounds the bottom edges
 <tr><td>Delete</td><td>Empties that slot (asks first). Greyed out on an unused slot.</td></tr>
 </table>
 <p>Saved projects are kept on your computer, not in a design, so you can load one into any design. They live in
-<code>%APPDATA%\ToolboxDesigner\saved_setups.json</code> (on a Mac, <code>~/Library/Application Support/ToolboxDesigner/</code>), outside the
+<code>%APPDATA%\ParametricStorageBox\saved_setups.json</code> (on a Mac, <code>~/Library/Application Support/ParametricStorageBox/</code>; versions before 1.11.0 used a <code>ToolboxDesigner</code> folder, which is still read until you save), outside the
 add-in folder, so updating the add-in doesn't remove them. Copy that file to move your saved projects to another computer.</p>
 
 <!-- ================================================================== -->

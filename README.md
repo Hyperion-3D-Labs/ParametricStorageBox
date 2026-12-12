@@ -1,8 +1,8 @@
-# Parametric Storage Box — Toolbox Designer for Fusion 360
+# Parametric Storage Box for Fusion 360
 
 A Fusion 360 add-in that generates a printable hinged, latched storage box: base and lid, bolt-through hinges and snap latches, compartments built into the base, one lift-out tray, label tabs and a lid label. Everything is driven from one dialog. The compartment ideas (pockets, label tabs, scoops) come from Gridfinity, but every size is free, in mm.
 
-![Box, top view](ToolboxDesigner/wiki/figures/box.svg)
+![Box, top view](ParametricStorageBox/wiki/figures/box.svg)
 
 ## Features
 
@@ -21,29 +21,33 @@ A Fusion 360 add-in that generates a printable hinged, latched storage box: base
 - **Timeline:** no construction planes or lofts. Shared profiles use offset extrudes, so the timeline stays readable.
 - **Build preview once:** edit freely, then preview on demand.
 
-![Hinge](ToolboxDesigner/wiki/figures/hinge.svg)
+![Hinge](ParametricStorageBox/wiki/figures/hinge.svg)
 
 ## Install
 
-1. Download or clone this repo.
-2. In Fusion: **Utilities › Add-Ins** (Shift+S) › **Add-Ins** tab › green **+** › select the **`ToolboxDesigner`** folder inside the repo (not the repo root, because Fusion needs the folder name to match the add-in) › **Run**.
-3. Open it from **Solid › Create › Toolbox Designer**.
+1. Get the files, either way:
+   - **ZIP:** on this page, **Code › Download ZIP**, then unzip it somewhere permanent (Fusion loads the add-in from that folder every time).
+   - **Git:** `git clone https://github.com/Hyperion-3D-Labs/ParametricStorageBox.git`
+2. In Fusion: **Utilities › Add-Ins** (Shift+S) › **Add-Ins** tab › green **+** › select the **`ParametricStorageBox`** folder *inside* the download (not the outer `ParametricStorageBox-main` folder from the ZIP, or the repo root, because Fusion needs the folder name to match the add-in) › **Run**.
+3. Open it from **Solid › Create › Parametric Storage Box**.
 
-After pulling an update: Shift+S › ToolboxDesigner › **Stop**, then **Run**. The version is shown in the add-in list and in the dialog's Fit box.
+**Updating:** download the ZIP again and replace the old files (or `git pull`), then Shift+S › ParametricStorageBox › **Stop**, then **Run**. The version is shown in the add-in list and in the dialog's Fit box.
+
+**Upgrading from Toolbox Designer (before 1.11.0):** Shift+S › ToolboxDesigner › **Stop**, select it and remove it with the **−** button, then add the new `ParametricStorageBox` folder as in step 2. Boxes built with the old version can still be edited, and saved projects carry over.
 
 ## Documentation
 
-Open [`ToolboxDesigner/wiki/index.html`](ToolboxDesigner/wiki/index.html) in a browser, or use the **Help (wiki)** button on any tab of the dialog. Its geometry figures are true scale. They are generated from the add-in's own code by [`tools/make_figures.py`](ToolboxDesigner/tools/make_figures.py):
+Open [`ParametricStorageBox/wiki/index.html`](ParametricStorageBox/wiki/index.html) in a browser, or use the **Help (wiki)** button on any tab of the dialog. Its geometry figures are true scale. They are generated from the add-in's own code by [`tools/make_figures.py`](ParametricStorageBox/tools/make_figures.py):
 
 ```
 pip install shapely
-python ToolboxDesigner/tools/make_figures.py
+python ParametricStorageBox/tools/make_figures.py
 ```
 
 | | |
 |---|---|
-| ![Height](ToolboxDesigner/wiki/figures/height.svg) | ![Latch](ToolboxDesigner/wiki/figures/latch.svg) |
-| ![Rim, tongue & groove](ToolboxDesigner/wiki/figures/rim_tongue.svg) | ![Rim, TPU gasket](ToolboxDesigner/wiki/figures/rim_gasket.svg) |
+| ![Height](ParametricStorageBox/wiki/figures/height.svg) | ![Latch](ParametricStorageBox/wiki/figures/latch.svg) |
+| ![Rim, tongue & groove](ParametricStorageBox/wiki/figures/rim_tongue.svg) | ![Rim, TPU gasket](ParametricStorageBox/wiki/figures/rim_gasket.svg) |
 
 ## Printing
 
