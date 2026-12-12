@@ -37,7 +37,15 @@ A Fusion 360 add-in that generates a printable hinged, latched storage box: base
 
 ## Documentation
 
-Open [`ParametricStorageBox/wiki/index.html`](ParametricStorageBox/wiki/index.html) in a browser, or use the **Help (wiki)** button on any tab of the dialog. Its geometry figures are true scale. They are generated from the add-in's own code by [`tools/make_figures.py`](ParametricStorageBox/tools/make_figures.py):
+Full documentation is on the **[Wiki](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki)**:
+
+- [Installation](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Installation)
+- [Box size](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Box-size) · [Height](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Height) · [Rim and seal](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Rim-and-seal) · [TPU gasket](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/TPU-gasket)
+- [Hinge and latch](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Hinge-and-latch) · [Compartments](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Compartments) · [Layout editor](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Layout-editor)
+- [Labels](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Labels) · [Lid label](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Lid-label) · [Walls and fillets](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Walls-and-fillets)
+- [Printing and assembly](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Printing-and-assembly) · [Saved projects](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Saved-projects) · [Parameters](https://github.com/Hyperion-3D-Labs/ParametricStorageBox/wiki/Parameters)
+
+The same content ships with the add-in as [`ParametricStorageBox/wiki/index.html`](ParametricStorageBox/wiki/index.html), opened by the **Help (wiki)** button on any tab of the dialog. Its geometry figures are true scale. They are generated from the add-in's own code by [`tools/make_figures.py`](ParametricStorageBox/tools/make_figures.py):
 
 ```
 pip install shapely

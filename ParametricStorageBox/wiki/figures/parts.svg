@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 230" width="680" height="230"><style>/* sketch styles */
+  .part { fill: #cfd5db; stroke: #3a434c; stroke-width: 1.2; }
+  .lid { fill: #b9c6d4; stroke: #3a434c; stroke-width: 1.2; }
+  .comp { fill: #6f8fb8; stroke: #2f4a6b; stroke-width: 1.2; }
+  .tray { fill: #9db9dc; stroke: #2f4a6b; stroke-width: 1.2; }
+  .tpu { fill: #e8873a; stroke: #8a4a12; stroke-width: 1.2; }
+  .bolt { fill: #8a8f94; stroke: #333; stroke-width: 1; }
+  .void { fill: #fff; stroke: #3a434c; stroke-width: 1.2; }
+  .dim { stroke: #d9480f; stroke-width: 1.1; fill: none; marker-start: url(#ar); marker-end: url(#ar); }
+  .ext { stroke: #d9480f; stroke-width: .7; stroke-dasharray: 3 2; fill: none; }
+  .lead { stroke: #555; stroke-width: .8; fill: none; }
+  .dash { stroke: #555; stroke-width: 1; stroke-dasharray: 5 4; fill: none; }
+  .dt { fill: #d9480f; font: 600 12px "Segoe UI", Arial, sans-serif; }
+  .t { fill: #222; font: 12px "Segoe UI", Arial, sans-serif; }
+  .tb { fill: #222; font: 600 13px "Segoe UI", Arial, sans-serif; }
+  .tw { fill: #fff; font: 600 12px "Segoe UI", Arial, sans-serif; }
+</style><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d9480f"/></marker></defs><rect width="100%" height="100%" fill="#ffffff"/>
+
+<rect class="lid" height="46" rx="8" width="300" x="150" y="20"></rect>
+<text class="tb" text-anchor="middle" x="300" y="48">Lid</text>
+<rect class="tpu" height="6" rx="3" width="280" x="160" y="80"></rect>
+<text class="t" x="460" y="87">Gasket (optional, TPU)</text>
+<rect class="tray" height="34" rx="5" width="250" x="175" y="98"></rect>
+<rect class="tray" height="20" width="16" x="292" y="80"></rect>
+<text class="tb" text-anchor="middle" x="300" y="121">Tray (removable)</text>
+<path class="part" d="M150 146 h300 v68 a8 8 0 0 1 -8 8 h-284 a8 8 0 0 1 -8 -8 z"></path>
+<rect class="comp" height="44" width="276" x="162" y="170"></rect>
+<rect class="void" height="40" rx="4" width="120" x="172" y="174"></rect>
+<rect class="void" height="40" rx="4" width="128" x="300" y="174"></rect>
+<text class="tb" text-anchor="middle" x="300" y="163">Base with built-in compartments</text>
+<circle class="part" cx="458" cy="150" r="7"></circle><text class="t" x="472" y="154">hinge (back)</text>
+<rect class="part" height="30" rx="3" width="9" x="128" y="150"></rect><text class="t" x="20" y="168">latch (front)</text>
+</svg>
