@@ -68,6 +68,7 @@
   <a href="#lid">Lid label</a>
   <a href="#walls">Walls / fillets</a>
   <a href="#print">Printing &amp; assembly</a>
+  <a href="#setups">Saved setups</a>
   <a href="#params">Parameters</a>
 </nav>
 
@@ -311,6 +312,22 @@ pocket corners seen from above; the floor fillet (scoop) rounds the bottom edges
 <tr><td>Bolts</td><td>3 per hinge/latch pair, of the size and length you chose. Screw them in; they cut their own thread in the arms, and the lid knuckle and latch turn freely on them.</td></tr>
 </table>
 
+<!-- ================================================================== -->
+<h2 id="setups">Saved setups</h2>
+<p>Each design remembers its own settings, but a new design starts from the defaults. To reuse a setup, save it: the
+<b>Saved setups</b> row near the top of the Box tab holds up to <b>5</b> named setups.</p>
+<table>
+<tr><th>Control</th><th>What it does</th></tr>
+<tr><td>Slot list</td><td>Pick slot 1–5. Each shows its name and the date it was saved, or “(empty)”.</td></tr>
+<tr><td>Save setup</td><td>Saves every setting in the dialog, including both compartment layouts and the lid label, into the chosen slot. You are asked for a name, and a full slot asks before it is replaced.</td></tr>
+<tr><td>Load</td><td>Fills the whole dialog with the chosen setup. Nothing is built until you preview or press OK.</td></tr>
+<tr><td>Delete</td><td>Empties the chosen slot (asks first).</td></tr>
+</table>
+<p>Setups are kept on your computer, not in a design, so you can load one into any design. They live in
+<code>%APPDATA%\ToolboxDesigner\saved_setups.json</code> (on a Mac, <code>~/Library/Application Support/ToolboxDesigner/</code>), outside the
+add-in folder, so updating the add-in doesn't remove them. Copy that file to move your setups to another computer.</p>
+
+<!-- ================================================================== -->
 <h2 id="params">Parameters</h2>
 <p>Every number in the dialog is also saved as a User Parameter named <code>tb_…</code> (Modify › Change Parameters). The
 dialog reads them back the next time it opens, so you can tweak a value there and press OK to rebuild. Compartment
