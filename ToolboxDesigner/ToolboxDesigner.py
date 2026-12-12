@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.10.2'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.10.3'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -2018,7 +2018,7 @@ def build_dialog(inputs, S):
     tsp = inputs.addTabCommandInput('tab_saved', 'Saved Projects').children
     tsp.addBoolValueInput('help_btn6', 'Help (wiki)', False, '', False)
     tsp.addTextBoxCommandInput('saved_info', '', 'Save your work on your local computer to continue work on it later, '
-                               'or bring it up again to modify a compartment. Loads dialog, not component.', 2, True)
+                               'or bring it up again to modify a compartment. Loads dialog, not component.', 3, True)
     _setup_rows(tsp)
     refresh_dialog(inputs, push=False)
 
@@ -2187,14 +2187,21 @@ def _setup_rows(parent):
                 b = _tip(ci.addBoolValueInput('setup_%s_%d' % (k, i), nm, False, '', False), 'setup_' + k)
                 b.isEnabled = k == 'save' or bool(sl)
                 tbl.addCommandInput(b, 0, col)
-        except Exception:
+        except Exception as ex:
+            # say why on the tab, so a failure here can be fixed instead of guessed at
+            info = parent.itemById('saved_info')
+            if info is not None and 'Row layout failed' not in info.text:
+                info.text = info.text + '\n[Row layout failed: %s]' % str(ex).strip().splitlines()[-1][:160]
             # no tables: label row, then one button per row with no separate name label
             if parent.itemById('setup_lbl_%d' % i) is None:
                 parent.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True)
             for k, nm in btns:
                 if parent.itemById('setup_%s_%d' % (k, i)) is None:
                     b = _tip(parent.addBoolValueInput('setup_%s_%d' % (k, i), '', False, '', False), 'setup_' + k)
-                    b.text = nm
+                    try:
+                        b.text = nm
+                    except Exception:
+                        pass
                     b.isEnabled = k == 'save' or bool(sl)
 
 
