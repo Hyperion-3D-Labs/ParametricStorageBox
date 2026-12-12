@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.9.5'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.9.6'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -153,9 +153,9 @@ def hardware(S):
         'kw': max(3.0, round(4.0 * k, 2)), # outer knuckle width
         'gap': 0.2,
         # X1/P1 reference: the outer arms are tap-drill size so the bolt cuts its own thread (3.3 for M4),
-        # and the part that turns on the bolt is 0.2 mm bigger (radius +0.1)
+        # and the parts that turn on the bolt are 0.3 mm bigger (X1 had +0.2; the user wanted another 0.1)
         'hole': round(3.3 / 4.0 * d, 2),          # arms: hinge arms on the base, latch arms on base and lid
-        'hole_mid': round(3.3 / 4.0 * d + 0.2, 2),  # turning parts: the lid's hinge knuckle and the latch
+        'hole_mid': round(3.3 / 4.0 * d + 0.3, 2),  # turning parts: the lid's hinge knuckle and the latch
     }
     hw['mid'] = hw['span'] - 2 * hw['kw'] - 2 * hw['gap']
     return hw

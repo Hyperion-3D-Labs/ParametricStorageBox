@@ -4,9 +4,9 @@
   "id": "102b3710-a6a5-400e-9e1b-9526fe91f35a",
   "author": "Josh / GTA Retrofits",
   "description": {
-    "": "v1.9.5 - Hinged toolbox (X1/P1 style) with built-in compartments, a lift-out tray, labels and lid label"
+    "": "v1.9.6 - Hinged toolbox (X1/P1 style) with built-in compartments, a lift-out tray, labels and lid label"
   },
-  "version": "1.9.5",
+  "version": "1.9.6",
   "runOnStartup": true,
   "supportedOS": "windows|mac",
   "editEnabled": true
