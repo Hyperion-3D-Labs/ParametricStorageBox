@@ -3,7 +3,7 @@
     pip install shapely
     python tools/make_figures.py            # writes wiki/figures/*.svg
 
-ToolboxDesigner.py runs without Fusion for its layout math (compute, hardware, latch_slot_points),
+ParametricStorageBox.py runs without Fusion for its layout math (compute, hardware, latch_slot_points),
 so every figure here is drawn from the same numbers the add-in builds with, at the default settings.
 """
 import copy, json, math, os, sys
@@ -16,7 +16,7 @@ from shapely import affinity
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
-import ToolboxDesigner as T  # noqa: E402
+import ParametricStorageBox as T  # noqa: E402
 
 OUT = os.path.join(ROOT, 'wiki', 'figures')
 

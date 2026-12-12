@@ -1,4 +1,4 @@
-# ToolboxDesigner - parametric hinged toolbox with built-in base compartments + one removable tray
+# ParametricStorageBox - parametric hinged toolbox with built-in base compartments + one removable tray
 # for Fusion 360. Hinge/latch layout follows the X1/P1 Toolbox reference; hardware = bolt size + length.
 # Parametric Storage Box (c) 2026 Hyperion-inc90 - CC BY-NC-SA 4.0, see LICENSE
 #
@@ -13,10 +13,11 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.10.5'   # keep in step with ToolboxDesigner.manifest
-ATTR = 'ToolboxDesigner'
-CMD_ID = 'tbDesignerCmd'
-OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
+VERSION = '1.11.0'   # keep in step with ParametricStorageBox.manifest
+ATTR = 'ParametricStorageBox'
+OLD_ATTRS = ('ToolboxDesigner',)   # names used before 1.11.0; still read so older boxes can be edited
+CMD_ID = 'psbDesignerCmd'
+OLD_CMD_IDS = ('tbDesignerCmd', 'tbDesignerRebuildCmd')   # old/removed commands, cleaned up on start
 PANEL_ID = 'SolidCreatePanel'
 BED = 256.0  # P1S / X1 build plate
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -454,7 +455,7 @@ def summary_text(S, g):
         parts.append('%s %.1f mm (%d)%s' % (sec['name'].lower(), sec['h'], len(sec['pockets']),
                                             ' + head room %g' % sec['head'] if sec.get('head') else ''))
     lines = [
-        'Toolbox Designer v%s' % VERSION,
+        'Parametric Storage Box v%s' % VERSION,
         'Outer: %.1f x %.1f x %.1f mm (with hinges)' % (ox, oy, oz),
         'Base %.1f (hinge) + Lid %.1f = %.1f | interior %.1f mm' % (g['Hb'], g['Hl'], g['H'], g['H'] - S['floor'] - S['lid_top']),
         'Stack: %s' % (' + '.join(parts) if parts else 'empty box'),
@@ -1465,7 +1466,11 @@ def merge_settings(saved):
 def load_settings(design):
     saved = {}
     try:
-        a = design.attributes.itemByName(ATTR, 'settings')
+        a = None
+        for g in (ATTR,) + OLD_ATTRS:
+            a = design.attributes.itemByName(g, 'settings')
+            if a:
+                break
         if a:
             saved = json.loads(a.value)
     except Exception:
@@ -1487,7 +1492,7 @@ def save_settings(design, S):
         if p:
             p.expression = _fmt(S[k], unit)
         else:
-            up.add('tb_' + k, adsk.core.ValueInput.createByString(_fmt(S[k], unit)), unit, 'ToolboxDesigner')
+            up.add('tb_' + k, adsk.core.ValueInput.createByString(_fmt(S[k], unit)), unit, 'ParametricStorageBox')
 
 
 # ----------------------------------------------------------------------------------------------
@@ -1585,7 +1590,7 @@ def build_all(S, part=None):
     root = design.rootComponent
     for i in range(root.occurrences.count - 1, -1, -1):
         occ = root.occurrences.item(i)
-        if occ.component.attributes.itemByName(ATTR, 'root'):
+        if any(occ.component.attributes.itemByName(g, 'root') for g in (ATTR,) + OLD_ATTRS):
             occ.deleteMe()
     top = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()).component
     top.name = 'Toolbox %gx%gx%g' % (S['size_x'], S['size_y'], round(g['H'], 1))
@@ -2037,14 +2042,19 @@ def build_dialog(inputs, S):
 SETUP_SLOTS = 5
 
 
-def setups_path():
+def setups_path(folder='ParametricStorageBox'):
     root = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'Library', 'Application Support')
-    return os.path.join(root, 'ToolboxDesigner', 'saved_setups.json')
+    return os.path.join(root, folder, 'saved_setups.json')
 
 
 def read_setups():
+    path = setups_path()
+    if not os.path.exists(path):   # before 1.11.0 the file lived in a ToolboxDesigner folder
+        old = setups_path('ToolboxDesigner')
+        if os.path.exists(old):
+            path = old
     try:
-        with open(setups_path(), 'r', encoding='utf-8') as fh:
+        with open(path, 'r', encoding='utf-8') as fh:
             data = json.load(fh)
         slots = data.get('slots', [])
     except Exception:
@@ -2058,7 +2068,7 @@ def write_setups(slots):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
-        json.dump({'app': 'ToolboxDesigner', 'version': VERSION, 'slots': slots}, fh, indent=1)
+        json.dump({'app': 'ParametricStorageBox', 'version': VERSION, 'slots': slots}, fh, indent=1)
     os.replace(tmp, path)
 
 
@@ -2485,7 +2495,7 @@ def run(context):
         for cid in (CMD_ID,) + OLD_CMD_IDS:
             _remove_cmd(ui, cid)
         d = ui.commandDefinitions.addButtonDefinition(
-            CMD_ID, 'Toolbox Designer', 'Hinged toolbox with built-in compartments and a removable tray (v%s)' % VERSION,
+            CMD_ID, 'Parametric Storage Box', 'Hinged toolbox with built-in compartments and a removable tray (v%s)' % VERSION,
             _resource('main'))
         h = CreatedHandler()
         d.commandCreated.add(h)
@@ -2493,7 +2503,7 @@ def run(context):
         ui.allToolbarPanels.itemById(PANEL_ID).controls.addCommand(d)
     except Exception:
         if ui:
-            ui.messageBox('ToolboxDesigner failed to start:\n' + traceback.format_exc())
+            ui.messageBox('ParametricStorageBox failed to start:\n' + traceback.format_exc())
 
 
 def stop(context):
