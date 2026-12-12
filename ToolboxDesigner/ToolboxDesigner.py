@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.10.1'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.10.2'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -1668,7 +1668,7 @@ def build_all(S, part=None):
 
 _handlers = []
 _state = {'S': None, 'inputs': None, 'preview': False}
-PREVIEW_BTNS = ('preview_once', 'preview_once2', 'preview_once3', 'preview_once4', 'preview_once5', 'preview_once6')
+PREVIEW_BTNS = ('preview_once', 'preview_once2', 'preview_once3', 'preview_once4', 'preview_once5')
 PART_BTNS = {'preview_base': 'base', 'preview_tray': 'tray'}
 SETUP_BTNS = {'setup_save_%d' % n: (lambda inp, n=n: save_setup(inp, n)) for n in range(5)}
 SETUP_BTNS.update({'setup_load_%d' % n: (lambda inp, n=n: load_setup(inp, n)) for n in range(5)})
@@ -2016,10 +2016,9 @@ def build_dialog(inputs, S):
 
     # ---- Saved Projects
     tsp = inputs.addTabCommandInput('tab_saved', 'Saved Projects').children
-    _top_buttons(tsp, 6)
-    tsp.addTextBoxCommandInput('saved_info', '', 'Setups saved on this computer, not in the design, so any of them can '
-                               'be loaded into any design. Load fills the whole dialog; nothing is built until you '
-                               'preview or press OK.', 3, True)
+    tsp.addBoolValueInput('help_btn6', 'Help (wiki)', False, '', False)
+    tsp.addTextBoxCommandInput('saved_info', '', 'Save your work on your local computer to continue work on it later, '
+                               'or bring it up again to modify a compartment. Loads dialog, not component.', 2, True)
     _setup_rows(tsp)
     refresh_dialog(inputs, push=False)
 
@@ -2169,28 +2168,34 @@ def delete_setup(inputs, i):
 
 
 def _setup_rows(parent):
-    """All 5 slots, always listed: '1:  name (date)  |  Save  |  Load  |  Delete'."""
+    """All 5 slots, always listed, one line each: '#: Project title  [Save] [Load] [Delete]'.
+    Each line is its own one-row table, the same as the Layout tab's preview row (proven in Fusion). A single
+    5-row table failed in 1.10.1: minimumVisibleRows (5) was set above the default maximum, which left an empty
+    table and dropped to the fallback, where every button showed its name twice."""
     slots = read_setups()
     btns = (('save', 'Save'), ('load', 'Load'), ('delete', 'Delete'))
-    try:
-        tbl = parent.addTableCommandInput('setup_table', 'Saved projects', 4, '6:2:2:2')
-        tbl.tablePresentationStyle = adsk.core.TablePresentationStyles.transparentBackgroundTablePresentationStyle
-        tbl.hasGrid = False
-        tbl.minimumVisibleRows = SETUP_SLOTS
-        tbl.maximumVisibleRows = SETUP_SLOTS
-        ci = tbl.commandInputs
-        for i, sl in enumerate(slots):
-            tbl.addCommandInput(ci.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True), i, 0)
+    for i, sl in enumerate(slots):
+        try:
+            tbl = parent.addTableCommandInput('setup_row_%d' % i, '', 4, '6:2:2:2')
+            tbl.tablePresentationStyle = adsk.core.TablePresentationStyles.transparentBackgroundTablePresentationStyle
+            tbl.hasGrid = False
+            tbl.maximumVisibleRows = 1
+            tbl.minimumVisibleRows = 1
+            ci = tbl.commandInputs
+            tbl.addCommandInput(ci.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True), 0, 0)
             for col, (k, nm) in enumerate(btns, 1):
                 b = _tip(ci.addBoolValueInput('setup_%s_%d' % (k, i), nm, False, '', False), 'setup_' + k)
                 b.isEnabled = k == 'save' or bool(sl)
-                tbl.addCommandInput(b, i, col)
-    except Exception:
-        for i, sl in enumerate(slots):
-            parent.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True)
+                tbl.addCommandInput(b, 0, col)
+        except Exception:
+            # no tables: label row, then one button per row with no separate name label
+            if parent.itemById('setup_lbl_%d' % i) is None:
+                parent.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True)
             for k, nm in btns:
-                b = _tip(parent.addBoolValueInput('setup_%s_%d' % (k, i), nm, False, '', False), 'setup_' + k)
-                b.isEnabled = k == 'save' or bool(sl)
+                if parent.itemById('setup_%s_%d' % (k, i)) is None:
+                    b = _tip(parent.addBoolValueInput('setup_%s_%d' % (k, i), '', False, '', False), 'setup_' + k)
+                    b.text = nm
+                    b.isEnabled = k == 'save' or bool(sl)
 
 
 def read_dialog(inputs, base):
@@ -2366,8 +2371,8 @@ class ChangedHandler(adsk.core.InputChangedEventHandler if HAVE_ADSK else object
             inputs = args.input.parentCommand.commandInputs
             iid = args.input.id
             if iid in ('summary', 'summary2', 'hw_info', 'editor', 'lidview', 'lid_style_info', 'lbl_head',
-                       'base_title', 'preview_lbl', 'preview_row', 'saved_info', 'setup_table') \
-                    or iid.startswith('setup_lbl_'):
+                       'base_title', 'preview_lbl', 'preview_row', 'saved_info') \
+                    or iid.startswith('setup_lbl_') or iid.startswith('setup_row_'):
                 return
             if iid == 'lid_center':
                 inputs.itemById('lid_x').value = 0.0
