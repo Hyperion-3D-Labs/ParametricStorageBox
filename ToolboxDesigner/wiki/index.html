@@ -68,7 +68,7 @@
   <a href="#lid">Lid label</a>
   <a href="#walls">Walls / fillets</a>
   <a href="#print">Printing &amp; assembly</a>
-  <a href="#setups">Saved setups</a>
+  <a href="#setups">Saved projects</a>
   <a href="#params">Parameters</a>
 </nav>
 
@@ -313,19 +313,18 @@ pocket corners seen from above; the floor fillet (scoop) rounds the bottom edges
 </table>
 
 <!-- ================================================================== -->
-<h2 id="setups">Saved setups</h2>
-<p>Each design remembers its own settings, but a new design starts from the defaults. To reuse a setup, save it: the
-<b>Saved setups</b> row near the top of the Box tab holds up to <b>5</b> named setups.</p>
+<h2 id="setups">Saved projects</h2>
+<p>Each design remembers its own settings, but a new design starts from the defaults. To reuse a setup, save it on the
+<b>Saved Projects</b> tab (after Lid). It always lists all <b>5</b> slots, each shown with its name and the date it was saved, or as <b>Unused</b>.</p>
 <table>
-<tr><th>Control</th><th>What it does</th></tr>
-<tr><td>Slot list</td><td>Pick slot 1–5. Each shows its name and the date it was saved, or “(empty)”.</td></tr>
-<tr><td>Save setup</td><td>Saves every setting in the dialog, including both compartment layouts and the lid label, into the chosen slot. You are asked for a name, and a full slot asks before it is replaced.</td></tr>
-<tr><td>Load</td><td>Fills the whole dialog with the chosen setup. Nothing is built until you preview or press OK.</td></tr>
-<tr><td>Delete</td><td>Empties the chosen slot (asks first).</td></tr>
+<tr><th>Button (on each slot)</th><th>What it does</th></tr>
+<tr><td>Save</td><td>Saves every setting in the dialog, including both compartment layouts and the lid label, into that slot. You are asked for a name, and a used slot asks before it is replaced.</td></tr>
+<tr><td>Load</td><td>Fills the whole dialog with that saved project. Nothing is built until you preview or press OK. Greyed out on an unused slot.</td></tr>
+<tr><td>Delete</td><td>Empties that slot (asks first). Greyed out on an unused slot.</td></tr>
 </table>
-<p>Setups are kept on your computer, not in a design, so you can load one into any design. They live in
+<p>Saved projects are kept on your computer, not in a design, so you can load one into any design. They live in
 <code>%APPDATA%\ToolboxDesigner\saved_setups.json</code> (on a Mac, <code>~/Library/Application Support/ToolboxDesigner/</code>), outside the
-add-in folder, so updating the add-in doesn't remove them. Copy that file to move your setups to another computer.</p>
+add-in folder, so updating the add-in doesn't remove them. Copy that file to move your saved projects to another computer.</p>
 
 <!-- ================================================================== -->
 <h2 id="params">Parameters</h2>
