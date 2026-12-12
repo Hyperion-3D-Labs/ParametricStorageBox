@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.10.4'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.10.5'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -323,6 +323,8 @@ def compute(S):
     th = max(S['tray_head'], 0.0) if tray_on else 0.0  # tray head room (tray top to lid ceiling)
     if 0 < hs < 4:
         raise TBError('Base rib height must be 0 (no ribs) or at least 4 mm')
+    if tray_on and S['tray_floor'] < 0.4:
+        raise TBError('Tray floor thickness must be at least 0.4 mm')
     if tray_on and ht < S['tray_floor'] + 3:
         raise TBError('Tray rib height is too small for the tray floor (min %.1f mm)' % (S['tray_floor'] + 3))
     stack = hs + hh + ht
@@ -1728,6 +1730,8 @@ TIPS = {
                   'The base\'s outer walls carry on up to this height so the tray sits on them. Without a tray '
                   'it is simply open space above the ribs.'),
     'tray_on': ('Tray compartment', 'One lift-out tray sitting above the base compartment.'),
+    'tray_floor': ('Tray floor thickness', 'Thickness of the tray\'s floor. It is part of the Tray rib height, so '
+                   'a thicker floor makes the pockets shallower, not the tray taller.'),
     'tray_h': ('Tray rib height', 'Height of the tray from its bottom to the top of its walls and dividers '
                '(the tray floor is included).'),
     'tray_head': ('Tray head room', 'Space between the top of the tray and the inside of the lid.'),
@@ -1902,7 +1906,7 @@ LABEL_VALUES = (('tab_w', 'Tab width (0 = full)'), ('tab_depth', 'Tab depth'), (
                 ('tab_drop', 'Offset tab drop'), ('label_h', 'Text height (0 = auto)'),
                 ('label_depth', 'Floor label depth'))
 WALL_VALUES = (('tray_clear', 'Tray clearance to box'), ('comp_wall', 'Outer wall / tray ledge'),
-               ('comp_div', 'Divider'), ('tray_floor', 'Tray floor'), ('pocket_r', 'Pocket corner radius'),
+               ('comp_div', 'Divider'), ('pocket_r', 'Pocket corner radius'),
                ('scoop_r', 'Floor fillet (scoop)'), ('handle_t', 'Handle thickness'), ('handle_len', 'Handle length'))
 
 
@@ -1950,6 +1954,7 @@ def build_dialog(inputs, S):
     _add_value(tc, 'base_h', 'Base rib height', S['base_h'])
     _add_value(tc, 'base_head', 'Base head room (optional)', S['base_head'])
     _check(tc, 'tray_on', 'Tray compartment', S['tray_on'])
+    _add_value(tc, 'tray_floor', 'Tray floor thickness', S['tray_floor'])
     _add_value(tc, 'tray_h', 'Tray rib height', S['tray_h'])
     _add_value(tc, 'tray_head', 'Tray head room', S['tray_head'])
     dd = tc.addDropDownCommandInput('handle', 'Tray handle', adsk.core.DropDownStyles.TextListDropDownStyle)
@@ -2295,7 +2300,7 @@ def refresh_dialog(inputs, push=True):
     v('lid_style_info').text = (LID_STYLE_TIPS['inlay'] if ls.selectedItem.name.startswith('Inlay')
                                 else LID_STYLE_TIPS['engrave'])
     centre = v('handle').selectedItem.name == HANDLE_NAMES['center']
-    for k in ('tray_h', 'tray_head', 'handle', 'tray_lip'):
+    for k in ('tray_floor', 'tray_h', 'tray_head', 'handle', 'tray_lip'):
         v(k).isVisible = tray
     v('tray_lip_inset').isVisible = tray and v('tray_lip').value
     v('handle_ext').isVisible = tray and centre
