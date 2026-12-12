@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.10.0'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.10.1'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -1668,11 +1668,12 @@ def build_all(S, part=None):
 
 _handlers = []
 _state = {'S': None, 'inputs': None, 'preview': False}
-PREVIEW_BTNS = ('preview_once', 'preview_once2', 'preview_once3', 'preview_once4', 'preview_once5')
+PREVIEW_BTNS = ('preview_once', 'preview_once2', 'preview_once3', 'preview_once4', 'preview_once5', 'preview_once6')
 PART_BTNS = {'preview_base': 'base', 'preview_tray': 'tray'}
-SETUP_BTNS = {'setup_save': lambda i: save_setup(i), 'setup_load': lambda i: load_setup(i),
-              'setup_delete': lambda i: delete_setup(i)}
-HELP_BTNS = ('help_btn', 'help_btn2', 'help_btn3', 'help_btn4', 'help_btn5')
+SETUP_BTNS = {'setup_save_%d' % n: (lambda inp, n=n: save_setup(inp, n)) for n in range(5)}
+SETUP_BTNS.update({'setup_load_%d' % n: (lambda inp, n=n: load_setup(inp, n)) for n in range(5)})
+SETUP_BTNS.update({'setup_delete_%d' % n: (lambda inp, n=n: delete_setup(inp, n)) for n in range(5)})
+HELP_BTNS = ('help_btn', 'help_btn2', 'help_btn3', 'help_btn4', 'help_btn5', 'help_btn6')
 WIKI = os.path.join(HERE, 'wiki', 'index.html')
 
 
@@ -1732,13 +1733,11 @@ TIPS = {
     'tray_head': ('Tray head room', 'Space between the top of the tray and the inside of the lid.'),
     'handle_ext': ('Extend handle', 'How far the centre handle sticks up into the tray head room. Half tray head '
                    'room: halfway to the lid. Full height: just under the lid, so a closed lid holds the tray down.'),
-    'setup_slot': ('Saved setups', 'Up to 5 setups saved on this computer (not in the design), so you can load one '
-                   'into any design later. Pick a slot, then Save setup, Load or Delete.'),
-    'setup_save': ('Save setup', 'Saves every setting in this dialog, including both layouts and the lid label, into '
-                   'the chosen slot. You are asked for a name; a full slot asks before it is replaced.'),
-    'setup_load': ('Load', 'Fills the whole dialog with the setup in the chosen slot. Nothing is built until you '
-                   'preview or press OK.'),
-    'setup_delete': ('Delete', 'Empties the chosen slot (asks first).'),
+    'setup_save': ('Save', 'Saves every setting in this dialog, including both layouts and the lid label, into '
+                   'this slot. You are asked for a name; a used slot asks before it is replaced.'),
+    'setup_load': ('Load', 'Fills the whole dialog with this saved project. Nothing is built until you preview '
+                   'or press OK.'),
+    'setup_delete': ('Delete', 'Empties this slot (asks first).'),
     'preview_once4': ('Complete', 'Builds the whole toolbox once so you can look at it.'),
     'preview_base': ('Base only', 'Builds just the base and its compartments, so you can check a layout '
                      'without waiting for the lid, latches and tray. Nothing is kept until you press OK.'),
@@ -1913,7 +1912,6 @@ def _top_buttons(parent, n):
 def build_dialog(inputs, S):
     tb = inputs.addTabCommandInput('tab_box', 'Box').children
     _top_buttons(tb, 1)
-    _setup_row(tb)
     _add_value(tb, 'size_x', 'Width (X, hinge side)', S['size_x'])
     _add_value(tb, 'size_y', 'Depth (Y, hinge to latch)', S['size_y'])
     _add_value(tb, 'size_z', 'Height (Z, closed)', S['size_z'])
@@ -2015,6 +2013,14 @@ def build_dialog(inputs, S):
             tli.addBrowserCommandInput('lidview', '', html2, 290)
         except Exception:
             pass
+
+    # ---- Saved Projects
+    tsp = inputs.addTabCommandInput('tab_saved', 'Saved Projects').children
+    _top_buttons(tsp, 6)
+    tsp.addTextBoxCommandInput('saved_info', '', 'Setups saved on this computer, not in the design, so any of them can '
+                               'be loaded into any design. Load fills the whole dialog; nothing is built until you '
+                               'preview or press OK.', 3, True)
+    _setup_rows(tsp)
     refresh_dialog(inputs, push=False)
 
 
@@ -2051,16 +2057,21 @@ def write_setups(slots):
 
 def setup_label(i, slot):
     if not slot:
-        return '%d: (empty)' % (i + 1)
-    return '%d: %s  (%s)' % (i + 1, slot.get('name', 'Setup'), slot.get('saved', '')[:10])
+        return '%d:  Unused' % (i + 1)
+    return '%d:  %s  (%s)' % (i + 1, slot.get('name', 'Setup'), slot.get('saved', ''))
 
 
-def fill_setup_list(dd, keep=0):
-    if dd is None:
-        return
-    dd.listItems.clear()
-    for i, sl in enumerate(read_setups()):
-        dd.listItems.add(setup_label(i, sl), i == keep)
+def refresh_setup_rows(inputs):
+    """Re-label all 5 slots and grey out Load / Delete on unused ones."""
+    slots = read_setups()
+    for i, sl in enumerate(slots):
+        lb = inputs.itemById('setup_lbl_%d' % i)
+        if lb is not None:
+            lb.text = setup_label(i, sl)
+        for k in ('load', 'delete'):
+            b = inputs.itemById('setup_%s_%d' % (k, i))
+            if b is not None:
+                b.isEnabled = bool(sl)
 
 
 def _select_by_name(dd, name):
@@ -2116,18 +2127,16 @@ def apply_dialog(inputs, S):
     refresh_dialog(inputs, push=True)
 
 
-def save_setup(inputs):
+def save_setup(inputs, i):
     ui = adsk.core.Application.get().userInterface
-    dd = inputs.itemById('setup_slot')
-    i = dd.selectedItem.index if dd is not None and dd.selectedItem else 0
     slots = read_setups()
-    default = slots[i]['name'] if slots[i] else 'Setup %d' % (i + 1)
+    default = slots[i]['name'] if slots[i] else 'Project %d' % (i + 1)
     if slots[i]:
         r = ui.messageBox('Slot %d already holds "%s". Replace it with the current settings?' % (i + 1, slots[i].get('name')),
-                          'Save setup', adsk.core.MessageBoxButtonTypes.YesNoButtonType)
+                          'Save project', adsk.core.MessageBoxButtonTypes.YesNoButtonType)
         if r != adsk.core.DialogResults.DialogYes:
             return
-    res = ui.inputBox('Name for this setup:', 'Save setup', default)
+    res = ui.inputBox('Name for this project:', 'Save project', default)
     name, cancelled = (res[0], res[1]) if isinstance(res, (list, tuple)) else (res, False)
     if cancelled:
         return
@@ -2135,57 +2144,53 @@ def save_setup(inputs):
     slots[i] = {'name': (name or default).strip()[:40], 'saved': time.strftime('%Y-%m-%d %H:%M'),
                 'version': VERSION, 'settings': S}
     write_setups(slots)
-    fill_setup_list(dd, i)
+    refresh_setup_rows(inputs)
 
 
-def load_setup(inputs):
-    ui = adsk.core.Application.get().userInterface
-    dd = inputs.itemById('setup_slot')
-    i = dd.selectedItem.index if dd is not None and dd.selectedItem else 0
+def load_setup(inputs, i):
     sl = read_setups()[i]
     if not sl:
-        ui.messageBox('Slot %d is empty. Save a setup into it first.' % (i + 1), 'Load setup')
         return
     apply_dialog(inputs, merge_settings(sl.get('settings', {})))
 
 
-def delete_setup(inputs):
+def delete_setup(inputs, i):
     ui = adsk.core.Application.get().userInterface
-    dd = inputs.itemById('setup_slot')
-    i = dd.selectedItem.index if dd is not None and dd.selectedItem else 0
     slots = read_setups()
     if not slots[i]:
         return
-    r = ui.messageBox('Delete saved setup "%s" (slot %d)? This cannot be undone.' % (slots[i].get('name'), i + 1),
-                      'Delete setup', adsk.core.MessageBoxButtonTypes.YesNoButtonType)
+    r = ui.messageBox('Delete saved project "%s" (slot %d)? This cannot be undone.' % (slots[i].get('name'), i + 1),
+                      'Delete project', adsk.core.MessageBoxButtonTypes.YesNoButtonType)
     if r != adsk.core.DialogResults.DialogYes:
         return
     slots[i] = None
     write_setups(slots)
-    fill_setup_list(dd, i)
+    refresh_setup_rows(inputs)
 
 
-def _setup_row(parent):
-    """'Saved setups: [slot v]  Save  Load  Delete' on one row (Box tab)."""
+def _setup_rows(parent):
+    """All 5 slots, always listed: '1:  name (date)  |  Save  |  Load  |  Delete'."""
+    slots = read_setups()
+    btns = (('save', 'Save'), ('load', 'Load'), ('delete', 'Delete'))
     try:
-        tbl = parent.addTableCommandInput('setup_row', 'Saved setups', 4, '5:2:2:2')
+        tbl = parent.addTableCommandInput('setup_table', 'Saved projects', 4, '6:2:2:2')
         tbl.tablePresentationStyle = adsk.core.TablePresentationStyles.transparentBackgroundTablePresentationStyle
         tbl.hasGrid = False
-        tbl.minimumVisibleRows = 1
-        tbl.maximumVisibleRows = 1
+        tbl.minimumVisibleRows = SETUP_SLOTS
+        tbl.maximumVisibleRows = SETUP_SLOTS
         ci = tbl.commandInputs
-        dd = ci.addDropDownCommandInput('setup_slot', 'Saved setups', adsk.core.DropDownStyles.TextListDropDownStyle)
-        fill_setup_list(dd)
-        tbl.addCommandInput(_tip(dd, 'setup_slot'), 0, 0)
-        for col, (id_, nm) in enumerate((('setup_save', 'Save setup'), ('setup_load', 'Load'),
-                                         ('setup_delete', 'Delete')), 1):
-            tbl.addCommandInput(_tip(ci.addBoolValueInput(id_, nm, False, '', False), id_), 0, col)
+        for i, sl in enumerate(slots):
+            tbl.addCommandInput(ci.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True), i, 0)
+            for col, (k, nm) in enumerate(btns, 1):
+                b = _tip(ci.addBoolValueInput('setup_%s_%d' % (k, i), nm, False, '', False), 'setup_' + k)
+                b.isEnabled = k == 'save' or bool(sl)
+                tbl.addCommandInput(b, i, col)
     except Exception:
-        dd = parent.addDropDownCommandInput('setup_slot', 'Saved setups', adsk.core.DropDownStyles.TextListDropDownStyle)
-        fill_setup_list(dd)
-        _tip(dd, 'setup_slot')
-        for id_, nm in (('setup_save', 'Save setup'), ('setup_load', 'Load'), ('setup_delete', 'Delete')):
-            _tip(parent.addBoolValueInput(id_, nm, False, '', False), id_)
+        for i, sl in enumerate(slots):
+            parent.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True)
+            for k, nm in btns:
+                b = _tip(parent.addBoolValueInput('setup_%s_%d' % (k, i), nm, False, '', False), 'setup_' + k)
+                b.isEnabled = k == 'save' or bool(sl)
 
 
 def read_dialog(inputs, base):
@@ -2361,7 +2366,8 @@ class ChangedHandler(adsk.core.InputChangedEventHandler if HAVE_ADSK else object
             inputs = args.input.parentCommand.commandInputs
             iid = args.input.id
             if iid in ('summary', 'summary2', 'hw_info', 'editor', 'lidview', 'lid_style_info', 'lbl_head',
-                       'base_title', 'preview_lbl', 'preview_row'):
+                       'base_title', 'preview_lbl', 'preview_row', 'saved_info', 'setup_table') \
+                    or iid.startswith('setup_lbl_'):
                 return
             if iid == 'lid_center':
                 inputs.itemById('lid_x').value = 0.0
@@ -2372,9 +2378,7 @@ class ChangedHandler(adsk.core.InputChangedEventHandler if HAVE_ADSK else object
                 try:
                     SETUP_BTNS[iid](inputs)
                 except Exception as ex:
-                    adsk.core.Application.get().userInterface.messageBox('Saved setups: %s' % ex)
-                return
-            if iid == 'setup_slot':
+                    adsk.core.Application.get().userInterface.messageBox('Saved projects: %s' % ex)
                 return
             if iid in PREVIEW_BTNS or iid in PART_BTNS:
                 _state['preview'] = True     # the executePreview that follows builds once
@@ -2382,7 +2386,7 @@ class ChangedHandler(adsk.core.InputChangedEventHandler if HAVE_ADSK else object
                 return
             if iid in HELP_BTNS:
                 tab = {'help_btn': 'box', 'help_btn2': 'hinge', 'help_btn3': 'compartments', 'help_btn4': 'layout',
-                       'help_btn5': 'lid'}
+                       'help_btn5': 'lid', 'help_btn6': 'setups'}
                 open_wiki(tab.get(iid, ''))
                 return
             if _state.get('syncing'):
