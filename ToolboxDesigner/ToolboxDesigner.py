@@ -13,7 +13,7 @@ try:
 except ImportError:  # allows offline testing of the layout math
     HAVE_ADSK = False
 
-VERSION = '1.10.3'   # keep in step with ToolboxDesigner.manifest
+VERSION = '1.10.4'   # keep in step with ToolboxDesigner.manifest
 ATTR = 'ToolboxDesigner'
 CMD_ID = 'tbDesignerCmd'
 OLD_CMD_IDS = ('tbDesignerRebuildCmd',)   # removed commands, cleaned up on start
@@ -1865,8 +1865,11 @@ def _preview_row(parent):
         tbl = parent.addTableCommandInput('preview_row', 'Build preview once', 4, '3:2:2:2')
         tbl.tablePresentationStyle = adsk.core.TablePresentationStyles.transparentBackgroundTablePresentationStyle
         tbl.hasGrid = False
-        tbl.minimumVisibleRows = 1
-        tbl.maximumVisibleRows = 1
+        for prop in ('minimumVisibleRows', 'maximumVisibleRows'):
+            try:
+                setattr(tbl, prop, 1)
+            except Exception:
+                pass
         ci = tbl.commandInputs
         tbl.addCommandInput(ci.addTextBoxCommandInput('preview_lbl', '', 'Build preview once:', 1, True), 0, 0)
         for col, (id_, nm) in enumerate((('preview_once4', 'Complete'), ('preview_base', 'Base only'),
@@ -2179,8 +2182,13 @@ def _setup_rows(parent):
             tbl = parent.addTableCommandInput('setup_row_%d' % i, '', 4, '6:2:2:2')
             tbl.tablePresentationStyle = adsk.core.TablePresentationStyles.transparentBackgroundTablePresentationStyle
             tbl.hasGrid = False
-            tbl.maximumVisibleRows = 1
-            tbl.minimumVisibleRows = 1
+            # minimum first, then maximum (max below the default min raises '3 : invalid value');
+            # these are cosmetic, so never let them stop the row being built
+            for prop in ('minimumVisibleRows', 'maximumVisibleRows'):
+                try:
+                    setattr(tbl, prop, 1)
+                except Exception:
+                    pass
             ci = tbl.commandInputs
             tbl.addCommandInput(ci.addTextBoxCommandInput('setup_lbl_%d' % i, '', setup_label(i, sl), 1, True), 0, 0)
             for col, (k, nm) in enumerate(btns, 1):
